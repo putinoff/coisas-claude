@@ -126,6 +126,7 @@ export class Ambiente {
     this.sol.shadow.mapSize.set(2048, 2048);
     this.sol.shadow.bias = -0.0004;
     this.sol.shadow.normalBias = 0.04;
+    this.sol.shadow.radius = 3; // borda da sombra mais suave com PCFShadowMap
     cena.add(this.sol, this.sol.target);
 
     cena.fog = new THREE.Fog(0xffffff, 90, 480);
@@ -162,9 +163,10 @@ export class Ambiente {
 
   atualizar(dt, alvo, camera) {
     if (!this.pausado) {
-      const antes = this.hora;
-      this.hora = (this.hora + dt * this.velocidade) % 24;
-      if (antes > this.hora && this.aoMeiaNoite) this.aoMeiaNoite();
+      // virada de meia-noite só quando o relógio realmente cruza as 24h andando para a frente
+      const nova = this.hora + Math.max(0, dt) * this.velocidade;
+      this.hora = nova % 24;
+      if (nova >= 24 && this.aoMeiaNoite) this.aoMeiaNoite();
     }
     const a = (this.amostra = amostrar(this.hora));
     this.noite = a.noite;

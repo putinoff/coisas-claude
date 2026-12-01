@@ -108,6 +108,7 @@ export class Corrida {
     this.arcoPar = 0;
     this.chegouPar = null;
     this.contagem = 3.5;
+    this.travado = true;
     this.acabou = false;
     for (const p of this.presentes) p.g.visible = true;
     jogo.irPara(-1, 16, Math.atan2(ARCOS[0][0] - 0, ARCOS[0][1] - 16));
@@ -129,10 +130,8 @@ export class Corrida {
       this.contagem -= dt;
       const n = Math.ceil(this.contagem);
       if (n !== this.ultCont && n > 0) { this.ultCont = n; audio.sfx('contagem'); ui.jogoHud('Corrida dos Presentes', 0, TEMPO, `${n}…`); }
-      if (this.contagem <= 0) { audio.sfx('largada'); ui.aviso('<b>Já!</b> Siga os arcos de luz.', 1500); }
-      // segura os dois na largada
-      j.pos.x = THREE.MathUtils.clamp(j.pos.x, -1.5, -0.5);
-      j.pos.z = THREE.MathUtils.clamp(j.pos.z, 15.5, 16.5);
+      if (this.contagem <= 0) { this.travado = false; audio.sfx('largada'); ui.aviso('<b>Já!</b> Siga os arcos de luz.', 1500); }
+      // na largada o movimento fica travado (Jogo lê this.travado)
       p.anim.velocidade = 0;
       p.aplicarTransform(dt);
       this.marcarProximo(t);
@@ -142,7 +141,7 @@ export class Corrida {
     this.tempo -= dt;
     // poças deixam lento
     const poca = this.pocas.find((pc) => Math.hypot(j.pos.x - pc.x, j.pos.z - pc.z) < pc.r);
-    if (poca) j.vel.multiplyScalar(0.86);
+    if (poca) j.vel.multiplyScalar(Math.exp(-9 * dt)); // freio da lama igual em 30 ou 144 Hz
     if (poca && !this.naPoca) audio.sfx('agua');
     this.naPoca = !!poca;
     // arco atual
@@ -219,6 +218,7 @@ export class Corrida {
   }
 
   encerrar() {
+    this.travado = false;
     this.grupo.visible = false;
     this.ctx.jogo.par.alvoFixo = null;
     this.fim && this.fim();

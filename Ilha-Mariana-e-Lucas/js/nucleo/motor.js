@@ -38,12 +38,14 @@ export class Motor {
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.08;
     this.renderer.shadowMap.enabled = true;
-    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.shadowMap.type = THREE.PCFShadowMap; // PCFSoftShadowMap foi removido no r18x
 
     this.cena = new THREE.Scene();
     this.camera = new THREE.PerspectiveCamera(50, 1, 0.1, 2000);
 
-    this.composer = new EffectComposer(this.renderer);
+    // alvo com MSAA: sem isso o antialias do renderer não vale, porque a cena é desenhada no composer
+    this.alvoMSAA = new THREE.WebGLRenderTarget(innerWidth, innerHeight, { type: THREE.HalfFloatType, samples: 4 });
+    this.composer = new EffectComposer(this.renderer, this.alvoMSAA);
     this.composer.addPass(new RenderPass(this.cena, this.camera));
     this.bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.3, 0.4, 0.95);
     this.composer.addPass(this.bloom);
@@ -62,8 +64,14 @@ export class Motor {
     const pr = { alta: Math.min(devicePixelRatio, 2), media: Math.min(devicePixelRatio, 1.5), baixa: 1 }[q];
     this.renderer.setPixelRatio(pr);
     this.bloom.enabled = q !== 'baixa';
-    this.sombraTam = q === 'alta' ? 2048 : 1024;
+    this.sombraTam = { alta: 2048, media: 1024, baixa: 512 }[q];
+    // antialias: 4 amostras na alta, 2 na média, nenhuma na leve
+    const amostras = { alta: 4, media: 2, baixa: 0 }[q];
+    for (const rt of [this.composer.renderTarget1, this.composer.renderTarget2]) {
+      if (rt.samples !== amostras) { rt.samples = amostras; rt.dispose(); }
+    }
     this.redimensionar();
+    this.aoQualidade && this.aoQualidade(this);
   }
 
   redimensionar() {

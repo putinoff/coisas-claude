@@ -1,7 +1,7 @@
 // O jogo: personagens, câmera, interações, gestos, ações dos lugares, modo foto e painéis.
 import * as THREE from 'three';
 import { Personagem, atualizarJogador, atualizarPar } from './personagens/controlador.js';
-import { carregarAparencia, salvarAparencia, OPCOES, PADRAO } from './personagens/config.js';
+import { carregarAparencia, salvarAparencia, OPCOES, PADRAO, nomeCor } from './personagens/config.js';
 import { AREAS, areaEm, altura, MORRO } from './mundo/mapa.js';
 import { atualizarMundo } from './mundo/mundo.js';
 import { ESTRELAS, PRESENTES } from './mundo/coletaveis.js';
@@ -63,6 +63,7 @@ export class Jogo {
       altinha: new Altinha(ctx),
     };
     ctx.ambiente.aoMeiaNoite = () => this.meiaNoite();
+    ctx.ambiente.pausado = true; // o relógio só anda depois de começar
     // carrega enfeites salvos na árvore
     for (const e of estado.d.arvore) ctx.arvore.colocar(e.slot, e.tipo, e.cor);
     if (!estado.d.arvore.length) {
@@ -82,6 +83,8 @@ export class Jogo {
   ligarUI() {
     const { ui, entrada, audio } = this.ctx;
     ui.som = (n) => audio.sfx(n);
+    // teclas de jogo (Tab, Espaço, setas) só são do jogo fora do menu, painéis e diálogos
+    entrada.capturar = () => this.iniciado && !ui.ocupada;
     document.getElementById('btnPausa').addEventListener('click', (e) => { e.currentTarget.blur(); if (!this.ctx.ui.painelAberto || this.minijogo?.id === 'decorar') this.abrirPausa(); });
     document.getElementById('btnFoto').addEventListener('click', (e) => { e.currentTarget.blur(); if (!this.ctx.ui.ocupada && !this.minijogo) this.alternarFoto(); });
     document.querySelectorAll('[data-gesto]').forEach((b) => b.addEventListener('click', () => { b.blur(); this.gesto(b.dataset.gesto); }));
@@ -100,6 +103,7 @@ export class Jogo {
     this.ativo = quem;
     const { ui, camera, audio, estado } = this.ctx;
     ui.esconderMenu();
+    this.ctx.ambiente.pausado = false;
     camera.modo = 'seguir';
     camera.yaw = this.jog.rumo + Math.PI;
     camera.alvo.copy(this.jog.pos);
@@ -107,6 +111,7 @@ export class Jogo {
     ui.estrelas(estado.d.estrelas.length, ESTRELAS.length);
     ui.presentes(estado.d.presentes.length, PRESENTES.length, estado.d.cacaAtiva && !estado.d.cacaConcluida);
     this.iniciado = true;
+    ui.agendarAtalhos();
     setTimeout(() => ui.aviso(`Você está jogando como <b>${this.jog.nome}</b>. ${this.ctx.entrada.movel ? 'O botão ⇄' : '<kbd>Tab</kbd>'} troca para ${this.par.nome}.`, 5200), 1600);
   }
 
@@ -118,8 +123,11 @@ export class Jogo {
       for (const pp of Object.values(this.p)) pp.aplicarTransform(dt);
       return;
     }
+    // pausa: com um painel aberto (exceto o lateral do Decorar) o mundo congela
+    this.pausaMundo = ui.painelAberto && this.minijogo?.id !== 'decorar';
+    ambiente.pausado = this.pausaMundo;
     // hora acelerada pelo sino
-    if (this.alvoHora !== null) {
+    if (this.alvoHora !== null && !this.pausaMundo) {
       let d = this.alvoHora - ambiente.hora;
       if (d < 0) d += 24;
       const passo = Math.min(d, Math.max(0.6, d) * dt * 0.9);
@@ -141,6 +149,11 @@ export class Jogo {
     if (ui.dialogoAberto && entrada.apertou('KeyE', 'Enter')) { ui.confirmarDialogo(); entrada.apertadas.clear(); }
     if (entrada.apertou('KeyF') && !ui.ocupada && !this.minijogo) this.alternarFoto();
     if (this.foto) return this.atualizarFoto(dt, t);
+    if (this.pausaMundo) {
+      for (const pp of Object.values(this.p)) pp.aplicarTransform(0);
+      ui.dica(null);
+      return;
+    }
     if (this.cinematica) {
       this.cinematica.t -= dt;
       if (this.cinematica.t <= 0) { const fim = this.cinematica.fim; this.cinematica = null; camera.seguir(); fim && fim(); }
@@ -164,7 +177,7 @@ export class Jogo {
     } else if (this.minijogo && this.minijogo.controla) {
       this.minijogo.atualizar(dt, t);
     } else {
-      v = atualizarJogador(this.jog, dt, entrada, camera, col, bloq, !!this.minijogo?.semPulo);
+      v = atualizarJogador(this.jog, dt, entrada, camera, col, bloq || !!this.minijogo?.travado, !!this.minijogo?.semPulo);
       if (this.minijogo) this.minijogo.atualizar(dt, t);
       if (!this.minijogo?.controlaPar) atualizarPar(this.par, this.jog, dt, col);
     }
@@ -198,7 +211,7 @@ export class Jogo {
         this.zona = z;
         const a = AREAS[z];
         const nova = estado.marcar('descobertas', z);
-        ui.area(a.nome, a.sub, true);
+        ui.area(a.nome, a.sub, !this.minijogo);
         if (nova && estado.d.descobertas.length === 7) setTimeout(() => ui.aviso('Vocês conheceram <b>todos os cantos</b> da ilha!'), 3000);
         if (z === 'segredo' && nova) setTimeout(() => { audio.sfx('brilho'); this.ctx.fogos.lancar(4, new THREE.Vector3(AREAS.segredo.x, 2, AREAS.segredo.z), 6); }, 800);
       }
@@ -375,6 +388,7 @@ export class Jogo {
   }
 
   meiaNoite() {
+    if (!this.iniciado) return;
     const { ui, fogos, audio } = this.ctx;
     ui.aviso('<b>Feliz Natal!</b> Olhem para o céu da praia.', 6000);
     fogos.lancar(26, new THREE.Vector3(10, 2, 72), 50, 0.4);
@@ -616,7 +630,7 @@ export class Jogo {
         salvarAparencia(this.ap);
       };
       const cores = (lista, chave) => h('div', { class: 'cores' }, ...lista.map((c) => h('button', {
-        class: 'cor' + (cfg[chave] === c ? ' ativa' : ''), style: `background:${c}`, 'aria-label': c,
+        class: 'cor' + (cfg[chave] === c ? ' ativa' : ''), style: `background:${c}`, 'aria-label': nomeCor(chave, c), title: nomeCor(chave, c),
         onclick: () => { cfg[chave] = c; aplicar(); desenhar(); },
       })));
       const chips = (lista, chave) => h('div', { class: 'chips' }, ...lista.map(([v, n]) => h('button', {
@@ -674,7 +688,7 @@ export class Jogo {
       ['Minigames', 'Corrida, decoração, caça e altinha', () => this.painelMinijogos()],
       ...(d.cacaAtiva && !d.cacaConcluida ? [['Pistas do Noel', `${d.presentes.length} de ${PRESENTES.length} presentes encontrados`, () => this.painelPistas()]] : []),
       ['Caderno da ilha', `${d.estrelas.length}/12 estrelas · ${d.descobertas.length}/7 lugares`, () => this.painelCaderno()],
-      ['Álbum de fotos', this.album.length ? `${this.album.length} foto(s) nesta visita` : 'Tire fotos com F', () => this.painelAlbum()],
+      ['Álbum de fotos', this.album.length ? `${this.album.length} foto(s) nesta visita` : (this.ctx.entrada.movel ? 'Use o ícone da câmera' : 'Tire fotos com F'), () => this.painelAlbum()],
       ['Som e imagem', 'Volumes e qualidade gráfica', () => this.painelOpcoes()],
       ['Controles', 'Teclado, mouse e toque', () => this.painelControles()],
     ];
@@ -717,7 +731,12 @@ export class Jogo {
         h('div', {}, h('b', {}, `Estrela ${i + 1}`), h('small', {}, estado.tem('estrelas', e.id) ? e.onde : '???'))))),
       h('p', { class: 'sub', style: 'margin-top:14px' }, `Lugares conhecidos: ${d.descobertas.map((z) => AREAS[z].nome).join(' · ') || '—'}`),
       d.segredo ? h('p', { class: 'sub' }, 'Vocês encontraram o Jardim da Neve Escondida.') : h('p', { class: 'sub' }, 'Dizem que existe um lugar onde neva no Natal...'),
-      h('div', { class: 'rodape-painel' }, h('button', { class: 'botao leve', onclick: () => { if (confirm('Apagar todo o progresso da ilha?')) { estado.zerar(); location.reload(); } } }, 'Recomeçar do zero')),
+      h('div', { class: 'rodape-painel' }, h('button', { class: 'botao leve', onclick: () => {
+        ui.fecharPainel();
+        ui.dialogo('Apagar todo o progresso?', 'Estrelas, presentes, decoração da árvore, recordes e lugares descobertos voltam ao começo. Isso não pode ser desfeito.', [
+          { rotulo: 'Apagar tudo', valor: 'apagar' }, { rotulo: 'Manter progresso', principal: true, valor: 'manter' },
+        ]).then((v) => { if (v === 'apagar') { estado.zerar(); location.reload(); } });
+      } }, 'Recomeçar do zero')),
     );
     ui.painel('Caderno da ilha', corpo, { aoFechar: () => this.ctx.audio.pausar(false) });
   }
@@ -726,7 +745,7 @@ export class Jogo {
     const { ui } = this.ctx;
     const corpo = this.album.length
       ? h('div', { class: 'album' }, ...this.album.map((src) => h('a', { href: src, download: 'ilha-de-natal.jpg' }, h('img', { src, alt: 'Foto na Ilha de Natal' }))))
-      : h('p', { class: 'sub' }, 'Ainda sem fotos. Aperte F (ou o ícone da câmera) para entrar no modo foto.');
+      : h('p', { class: 'sub' }, this.ctx.entrada.movel ? 'Ainda sem fotos. Toque no ícone da câmera, no alto da tela, para entrar no modo foto.' : 'Ainda sem fotos. Aperte F (ou o ícone da câmera) para entrar no modo foto.');
     ui.painel('Álbum de fotos', corpo, { aoFechar: () => this.ctx.audio.pausar(false) });
   }
 

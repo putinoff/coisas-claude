@@ -373,7 +373,7 @@ export class Vegetacao {
     const yy = y ?? altura(x, z);
     const r = this.r;
     this.baixas.rocha.por(x, yy + s * 0.1, z, r() * 6, s, s * (0.7 + r() * 0.5), r() * 0.3, r() * 0.3);
-    if (colisao && s > 0.6) colisao.circulo(x, z, s * 0.85);
+    if (colisao && s > 0.6) colisao.circulo(x, z, s * 0.85, { topoCam: yy + s * 0.85 });
   }
 
   fechar() {

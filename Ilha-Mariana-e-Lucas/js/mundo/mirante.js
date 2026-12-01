@@ -13,9 +13,10 @@ export function construirMirante(ctx) {
   ctx.mirante = { x, z, y };
   // deque
   k.cilindro(k.mats.madeira, COR.madeiraClara, R, R, 0.25, x, y - 0.1, z, 20);
-  col.plataforma(x - R, x + R, z - R, z + R, y + 0.15);
+  col.plataforma(x - R, x + R, z - R, z + R, y + 0.15, R);
   // guarda-corpo com abertura para a trilha (que chega pelo sul/leste)
-  const entrada = Math.atan2(CAMINHOS[6].pts.at(-2)[1] - z, CAMINHOS[6].pts.at(-2)[0] - x);
+  // a abertura do guarda-corpo fica onde a trilha realmente chega (último ponto)
+  const entrada = Math.atan2(CAMINHOS[6].pts.at(-1)[1] - z, CAMINHOS[6].pts.at(-1)[0] - x);
   for (let i = 0; i < 28; i++) {
     const a = (i / 28) * Math.PI * 2, a2 = ((i + 1) / 28) * Math.PI * 2;
     const meio = (a + a2) / 2;
@@ -27,7 +28,7 @@ export function construirMirante(ctx) {
     const rot = -Math.atan2(qz - pz, qx - px);
     k.caixa(k.mats.madeira, COR.madeira, comp, 0.08, 0.1, (px + qx) / 2, y + 1.0, (pz + qz) / 2, rot);
     k.caixa(k.mats.madeira, COR.madeira, comp, 0.05, 0.05, (px + qx) / 2, y + 0.5, (pz + qz) / 2, rot);
-    col.circulo((px + qx) / 2, (pz + qz) / 2, 0.45);
+    col.circulo((px + qx) / 2, (pz + qz) / 2, 0.45, { topoCam: y + 1.2 });
     if (i % 4 === 0) luzes.varal(new THREE.Vector3(px, y + 1.15, pz), new THREE.Vector3(x + Math.cos(a + Math.PI / 7 * 2) * R, y + 1.15, z + Math.sin(a + Math.PI / 7 * 2) * R), { queda: 0.25, espaco: 0.4 });
   }
   // banco virado para a ilha (sudeste) e luneta

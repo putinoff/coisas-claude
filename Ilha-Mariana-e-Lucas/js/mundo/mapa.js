@@ -26,7 +26,7 @@ export const CAMINHOS = [
   { tipo: 'pedra', largura: 3.4, pts: [[13, -15], [18, -24], [22, -31]] },
   { tipo: 'pedra', largura: 3.4, pts: [[0, -19], [0, -21]] },
   { tipo: 'terra', largura: 3.0, pts: [[-19, 3], [-28, 5], [-38, 6], [-46, 4], [-55, 1], [-60, -6], [-60, -15], [-57, -22]] },
-  { tipo: 'terra', largura: 2.6, pts: [[-42, 6], [-43, 14], [-40, 20]] },
+  { tipo: 'terra', largura: 2.6, pts: [[-42, 6], [-40, 13], [-38, 20]] }, // contorna a lagoa por fora
   { tipo: 'terra', largura: 2.8, pts: [[-14, -14], [-18, -26], [-16, -36], [-20, -44], [-27, -48], [-30, -54]] },
   { tipo: 'areia', largura: 2.6, pts: [[-36, 30], [-30, 36], [-24, 40]] },
 ];

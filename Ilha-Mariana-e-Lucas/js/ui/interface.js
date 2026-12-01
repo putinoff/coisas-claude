@@ -24,7 +24,13 @@ export class Interface {
       this.som && this.som('clique');
     }));
     this.el.dica.addEventListener('click', () => this.aoClicarDica && this.aoClicarDica());
-    setTimeout(() => this.el.atalhos.classList.add('some'), 35000);
+  }
+
+  // as dicas de teclas somem 35 s depois de o jogo começar (não do carregamento)
+  agendarAtalhos() {
+    clearTimeout(this._tAtalhos);
+    this.el.atalhos.classList.remove('some');
+    this._tAtalhos = setTimeout(() => this.el.atalhos.classList.add('some'), 35000);
   }
 
   carregamento(p, texto) {
@@ -40,6 +46,8 @@ export class Interface {
   }
 
   esconderMenu() {
+    // tira o foco do botão do menu, senão Enter/Espaço continuariam indo para ele
+    if (document.activeElement && this.el.menu.contains(document.activeElement)) document.activeElement.blur();
     this.el.menu.classList.add('saindo');
     setTimeout(() => this.el.menu.classList.add('oculto'), 900);
     this.el.hud.classList.remove('oculto');
@@ -66,6 +74,7 @@ export class Interface {
 
   presentes(n, total, visivel) {
     this.el.contPresentes.classList.toggle('oculto', !visivel);
+    document.body.classList.toggle('com-presentes', !!visivel);
     this.el.qtdPresentes.textContent = `${n}/${total}`;
     const c = this.el.contPresentes;
     c.classList.remove('pulsa'); void c.offsetWidth; c.classList.add('pulsa');
@@ -114,6 +123,7 @@ export class Interface {
   confirmarDialogo() { if (this.dialogoAberto && this._botaoPrincipal && performance.now() - this._abertoEm > 350) this._botaoPrincipal.click(); }
 
   fecharDialogo(valor = null) {
+    if (this.el.dialogo.contains(document.activeElement)) document.activeElement.blur();
     this.dialogoAberto = false;
     this.el.dialogo.classList.add('oculto');
     const r = this._resolverDialogo;
@@ -143,6 +153,7 @@ export class Interface {
 
   fecharPainel() {
     if (!this.painelAberto) return;
+    if (document.activeElement && document.activeElement !== document.body && !this.el.hud.contains(document.activeElement)) document.activeElement.blur();
     this.painelAberto = false;
     this.el.painel.classList.add('oculto');
     this.el.carta.classList.add('oculto');
@@ -157,6 +168,7 @@ export class Interface {
 
   jogoHud(nome, pontos, tempo, dica, semTempo = false, rotulo = 'pontos') {
     this.el.jogoHud.classList.remove('oculto');
+    document.body.classList.add('em-minijogo');
     this.el.jogoPontos.dataset.rotulo = rotulo;
     this.el.jogoNome.textContent = nome;
     this.el.jogoPontos.textContent = pontos;
@@ -164,7 +176,7 @@ export class Interface {
     this.el.jogoDica.textContent = dica || '';
     this.el.jogoTempo.parentElement.classList.toggle('sem-tempo', semTempo);
   }
-  esconderJogoHud() { this.el.jogoHud.classList.add('oculto'); }
+  esconderJogoHud() { this.el.jogoHud.classList.add('oculto'); document.body.classList.remove('em-minijogo'); }
 
   modoFoto(sim) {
     this.el.foto.classList.toggle('oculto', !sim);

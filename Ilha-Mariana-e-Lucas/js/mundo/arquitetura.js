@@ -116,7 +116,7 @@ export function casa(k, colisao, luzes, o) {
       if (rnd() < 0.5) vaso(k, portaX - 0.95, d / 2 + 0.45);
     }
   });
-  colisao.caixa(x, z, w + 0.1, d + 0.1, rot);
+  colisao.caixa(x, z, w + 0.1, d + 0.1, rot, { topoCam: y + h + 2 });
   // pisca-pisca no beiral da fachada
   if (luzes) {
     const c = Math.cos(rot), s = Math.sin(rot);
@@ -202,9 +202,14 @@ export function capela(k, colisao, cena, o) {
     partes.sino = { x: x + tx, y: y + 9.6, z: z + tz };
     partes.corda = { x: x + tx, z: z + tz + TW / 2 + 0.7 };
   });
-  colisao.caixa(x, z, W + 0.8, D + 0.8, 0);
-  colisao.caixa(x + W / 2 + 1.6, z + D / 2 - 1.8, 3.2, 3.2, 0);
-  colisao.caixa(x, z + D / 2 + 1.0, 4.4, 1.2, 0);
+  colisao.caixa(x, z, W + 0.8, D + 0.8, 0, { topoCam: y + H + 3.8 });
+  colisao.caixa(x + W / 2 + 1.6, z + D / 2 - 1.8, 3.2, 3.2, 0, { topoCam: y + 17 });
+  // degraus da escadaria: dá para subir até a porta (antes eram um bloco sólido)
+  for (let i = 0; i < 3; i++) {
+    const lw = (4.4 - i * 0.5) / 2, lz = (1.4 - i * 0.35) / 2, cz = z + D / 2 + 1.2 - i * 0.17;
+    colisao.plataforma(x - lw, x + lw, cz - lz, cz + lz, y - 0.3 + (i + 1) * 0.16);
+  }
+  partes.porta = { x, y, z: z + D / 2 + 1.5 };
   return partes;
 }
 
@@ -252,7 +257,7 @@ export function coreto(k, colisao, luzes, o) {
     k.cilindro(k.mats.liso, COR.ouro, 0.05, 0.08, 0.7, 0, tb + 2.0, 0, 6);
     k.esfera(k.mats.liso, COR.ouro, 0.16, 0, tb + 2.75, 0, 1, 1, 1, 8);
   });
-  colisao.circulo(x, z, R + 0.1, { coreto: true });
+  colisao.circulo(x, z, R + 0.1, { coreto: true, topoCam: y + 6.4 });
   // a escada fica livre: o círculo do coreto é desativado só para subir (tratado no mundo)
   if (luzes) {
     const tb = y + alt - 0.1 + colH - 0.15;
@@ -277,7 +282,7 @@ export function banco(k, colisao, x, z, rot, cor = COR.madeira, encosto = 'madei
     if (encosto === 'azulejo') k.caixa(k.mats.azulejo, 0xffffff, 1.8, 0.55, 0.08, 0, 0.55, -0.27);
     else for (let i = 0; i < 2; i++) k.caixa(k.mats.madeira, cor, 1.8, 0.12, 0.05, 0, 0.62 + i * 0.2, -0.27);
   });
-  colisao.caixa(x, z, 1.9, 0.6, rot);
+  colisao.caixa(x, z, 1.9, 0.6, rot, { topo: y + 0.9 });
   const c = Math.cos(rot), s = Math.sin(rot);
   return {
     x, z, rot, y: y + 0.47,
@@ -298,7 +303,7 @@ export function barraca(k, colisao, x, z, rot, mat, produtos = []) {
     for (let i = 0; i < 9; i++) k.geo(mat, 0xffffff, new THREE.CircleGeometry(0.17, 8, Math.PI, Math.PI), -1.33 + i * 0.333, 2.18, 1.1);
     for (const p of produtos) p(k);
   });
-  colisao.caixa(x, z, 2.8, 1.4, rot);
+  colisao.caixa(x, z, 2.8, 1.4, rot, { topoCam: y + 2.8 });
   const c = Math.cos(rot), s = Math.sin(rot);
   return { frente: new THREE.Vector3(x + 1.3 * s, y, z + 1.3 * c), y };
 }
@@ -316,7 +321,7 @@ export function quiosque(k, colisao, x, z) {
     k.piramide(k.mats.palha, 0xffffff, 3.3, 1.8, 0, 2.7, 0, 12, 0);
     k.cilindro(k.mats.palha, 0xe8d090, 3.25, 3.35, 0.3, 0, 2.55, 0, 12, true);
   });
-  colisao.circulo(x, z, 2.0);
+  colisao.circulo(x, z, 2.0, { topoCam: y + 4.6 });
   return { y };
 }
 
@@ -351,13 +356,26 @@ export function pier(k, colisao, P) {
       k.cilindro(k.mats.madeira, COR.madeiraEscura, 0.05, 0.05, 0.9, x + l * (largura / 2 - 0.05), yTopo + 0.1, zz, 5);
     }
   }
-  for (const l of [-1, 1]) k.caixa(k.mats.madeira, COR.madeira, 0.06, 0.06, z1 - z0, x + l * (largura / 2 - 0.05), yTopo + 0.95, (z0 + z1) / 2);
-  // plataforma no fim
-  k.caixa(k.mats.madeira, COR.madeiraClara, 5, 0.14, 4, x, yTopo, z1 + 1.5);
+  for (const l of [-1, 1]) k.caixa(k.mats.madeira, COR.madeira, 0.06, 0.06, z1 - 0.5 - z0, x + l * (largura / 2 - 0.05), yTopo + 0.95, (z0 + z1 - 0.5) / 2);
+  // plataforma no fim (5 m × 4 m) com guarda-corpo no contorno
+  const dz0 = z1 - 0.5, dz1 = z1 + 3.5, dx = 2.5;
+  k.caixa(k.mats.madeira, COR.madeiraClara, dx * 2, 0.14, dz1 - dz0, x, yTopo, (dz0 + dz1) / 2);
+  const corrimao = (ax, az, bx, bz) => {
+    const comp = Math.hypot(bx - ax, bz - az), rot = Math.atan2(bx - ax, bz - az);
+    k.caixa(k.mats.madeira, COR.madeira, 0.06, 0.06, comp, (ax + bx) / 2, yTopo + 0.95, (az + bz) / 2, rot);
+    const n = Math.max(1, Math.round(comp / 1.2));
+    for (let i = 0; i <= n; i++) k.cilindro(k.mats.madeira, COR.madeiraEscura, 0.05, 0.05, 0.9, ax + (bx - ax) * (i / n), yTopo + 0.1, az + (bz - az) * (i / n), 5);
+    colisao.caixa((ax + bx) / 2, (az + bz) / 2, 0.2, comp + 0.1, rot, { pier: true, topo: yTopo + 1.0 });
+  };
+  corrimao(x - dx, dz0, x - dx, dz1);
+  corrimao(x + dx, dz0, x + dx, dz1);
+  corrimao(x - dx, dz1, x + dx, dz1);
+  corrimao(x - dx, dz0, x - largura / 2, dz0);
+  corrimao(x + largura / 2, dz0, x + dx, dz0);
+  // laterais do trecho estreito: terminam onde o deque começa
   for (const l of [-1, 1]) {
-    colisao.caixa(x + l * (largura / 2 + 0.1), (z0 + z1) / 2 + 2, 0.2, z1 - z0 + 4, 0, { pier: true });
+    colisao.caixa(x + l * (largura / 2 + 0.1), (z0 + dz0) / 2, 0.2, dz0 - z0, 0, { pier: true, topo: yTopo + 1.0 });
   }
-  colisao.caixa(x, z1 + 3.6, 5.2, 0.2, 0, { pier: true });
   return yTopo + 0.07;
 }
 

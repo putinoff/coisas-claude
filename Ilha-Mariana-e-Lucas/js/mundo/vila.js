@@ -67,7 +67,7 @@ export function construirVila(ctx) {
   // fecha o fim da rua com um muro baixo e vista para o mar
   k.caixa(k.mats.reboco, COR.cal, 0.5, 1.0, largura + 3, x1 + 3.5, CHAO, 0);
   k.caixa(k.mats.liso, COR.anil, 0.6, 0.12, largura + 3.1, x1 + 3.5, CHAO + 1.0, 0);
-  col.caixa(x1 + 3.5, 0, 0.6, largura + 3, 0);
+  col.caixa(x1 + 3.5, 0, 0.6, largura + 3, 0, { topoCam: CHAO + 1.2 });
   vaso(k, x1 + 2.8, -largura / 2, CHAO);
   vaso(k, x1 + 2.8, largura / 2, CHAO);
 
@@ -96,7 +96,7 @@ export function construirVila(ctx) {
         k.caixa(k.mats.liso, COR.vermelhoNatal, 0.42, 0.05, 0.42, mx + l * 0.65, CHAO + 0.45, mz);
         k.caixa(k.mats.liso, COR.vermelhoNatal, 0.05, 0.45, 0.42, mx + l * 0.85, CHAO + 0.45, mz);
       }
-      col.circulo(mx, mz, 0.55);
+      col.circulo(mx, mz, 0.55, { topo: CHAO + 0.85 });
     }
     inter.adicionar({
       x: cafe.porta.x, y: CHAO, z: cafe.porta.z, raio: 2.0, rotulo: 'Tomar um cafezinho', alturaDica: 2.4,

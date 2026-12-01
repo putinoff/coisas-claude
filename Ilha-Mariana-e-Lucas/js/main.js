@@ -40,7 +40,14 @@ async function iniciar() {
   addEventListener('keydown', destravar);
 
   ctx.ambiente = new Ambiente(motor.cena);
-  ctx.ambiente.sol.shadow.mapSize.set(motor.sombraTam, motor.sombraTam);
+  // tamanho da sombra acompanha a qualidade escolhida (também quando ela muda no menu de opções)
+  motor.aoQualidade = (m) => {
+    const s = ctx.ambiente.sol.shadow;
+    if (s.mapSize.x === m.sombraTam) return;
+    s.mapSize.set(m.sombraTam, m.sombraTam);
+    if (s.map) { s.map.dispose(); s.map = null; }
+  };
+  motor.aoQualidade(motor);
   ctx.fogos = new Fogos(motor.cena, audio);
 
   await construirMundo(ctx, async (p, texto) => { ui.carregamento(p, texto); await espera(); });
@@ -58,20 +65,25 @@ async function iniciar() {
   let t = 0, ultimo = performance.now();
   const alvoSombra = new THREE.Vector3();
   function quadro(agora) {
-    const dt = Math.min(0.05, (agora - ultimo) / 1000);
+    // o timestamp do rAF pode ser anterior ao performance.now() guardado: nunca deixa o dt negativo
+    const dt = Math.max(0, Math.min(0.05, (agora - ultimo) / 1000));
     ultimo = agora;
-    t += dt;
+    // na pausa o mundo congela (vento, água, fogos); a interface segue respondendo
+    const dtMundo = jogo.pausaMundo ? 0 : dt;
+    t += dtMundo;
     UNI.uTempo.value = t;
     jogo.atualizar(dt, t);
     const foco = jogo.iniciado ? jogo.jog.pos : new THREE.Vector3(0, 2, 0);
     alvoSombra.copy(foco);
     ctx.ambiente.atualizar(dt, alvoSombra, motor.camera);
     ctx.agua.atualizar(ctx.ambiente, direcaoSol(ctx.ambiente.hora));
-    ctx.fogos.atualizar(dt);
+    ctx.fogos.atualizar(dtMundo);
     if (!jogo.iniciado) ctx.camera.atualizar(dt, ctx.entrada, foco, 0, false);
     motor.renderizar(t, ctx.ambiente.noite);
     ctx.entrada.fimDoQuadro();
     requestAnimationFrame(quadro);
+  }
+  requestAnimationFrame(quadro);
   // avança a simulação sem desenhar (usado nos testes automáticos)
   ctx.simular = (seg, passo = 1 / 30) => {
     for (let k = 0; k < seg / passo; k++) {
@@ -83,8 +95,6 @@ async function iniciar() {
       ctx.entrada.fimDoQuadro();
     }
   };
-  }
-  requestAnimationFrame(quadro);
 
   ui.mostrarEscolha((quem) => {
     audio.iniciar();

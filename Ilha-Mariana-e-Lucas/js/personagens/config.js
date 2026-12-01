@@ -28,6 +28,18 @@ export const OPCOES = {
   roupaCor: ['#c85a3c', '#2f5a8f', '#2f6b52', '#e0a43a', '#f3ead8', '#e27d8e', '#3c3a44', '#b8312b'],
 };
 
+// nomes das cores (leitores de tela e dica ao passar o mouse)
+const NOMES = {
+  pele: ['Pele muito clara', 'Pele clara', 'Pele clara dourada', 'Pele média', 'Pele morena clara', 'Pele morena', 'Pele morena escura', 'Pele escura', 'Pele muito escura'],
+  cabeloCor: ['Castanho-vinho', 'Ruivo-vinho', 'Preto', 'Castanho-escuro', 'Castanho', 'Castanho-médio', 'Castanho-claro', 'Loiro-escuro', 'Loiro', 'Acobreado', 'Grisalho'],
+  olhos: ['Castanho-escuro', 'Castanho', 'Mel', 'Verde', 'Azul', 'Cinza'],
+  roupaCor: ['Terracota', 'Anil', 'Verde', 'Ocre', 'Creme', 'Rosa', 'Grafite', 'Vermelho'],
+};
+export function nomeCor(chave, hex) {
+  const i = (OPCOES[chave] || []).indexOf(hex);
+  return (NOMES[chave] && NOMES[chave][i]) || hex;
+}
+
 export const PADRAO = {
   // Baseado nas fotos: cachos escuros no topo com degradê nas laterais, sobrancelhas
   // grossas e retas, rosto de queixo marcado, brinco de ponto e corrente prateada.

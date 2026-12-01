@@ -59,7 +59,7 @@ export class Coletaveis {
       g.position.set(e.x, colisao.alturaEm(e.x, e.z) + 1.0, e.z);
       g.visible = !estado.tem('estrelas', e.id);
       cena.add(g);
-      return { ...e, g, m };
+      return { ...e, g, m, yBase: g.position.y }; // altura de referência da flutuação
     });
     this.presentes = [];
     this.mPresente = [chita('#b8312b', 7), chita('#2f6b52', 8), chita('#2f5a8f', 9), chita('#e0a43a', 10)].map((t) => {
@@ -112,7 +112,7 @@ export class Coletaveis {
     for (const e of this.estrelas) {
       if (!e.g.visible) continue;
       e.m.rotation.y += dt * 1.6;
-      e.g.position.y += Math.sin(t * 2 + e.x) * 0.002;
+      e.g.position.y = e.yBase + Math.sin(t * 2 + e.x) * 0.08;
       for (const j of jogadores) {
         if (Math.hypot(j.pos.x - e.x, j.pos.z - e.z) < 1.3 && Math.abs(j.pos.y + 1 - e.g.position.y) < 2) {
           e.g.visible = false;

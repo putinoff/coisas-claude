@@ -84,6 +84,7 @@ kbd { font-family: var(--sans); font-size: 0.72em; font-weight: 700; display: in
 .hud { position: fixed; inset: 0; pointer-events: none; z-index: 10; }
 .hud button { pointer-events: auto; }
 .placa-area { position: absolute; top: 16px; left: 16px; padding: 10px 16px 10px 14px; background: rgba(244, 236, 221, 0.92); border-radius: 4px; box-shadow: 0 4px 14px rgba(0,0,0,0.18); border-left: 4px solid var(--terracota); max-width: 70vw; }
+.placa-area p { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .placa-area p:first-child { font-family: var(--serif); font-style: italic; font-weight: 600; font-size: 17px; }
 .hora { font-size: 12px; color: var(--tinta-suave); margin-top: 2px; letter-spacing: 0.02em; }
 .hud-direita { position: absolute; top: 16px; right: 16px; display: flex; gap: 8px; align-items: center; }
@@ -136,7 +137,7 @@ kbd { font-family: var(--sans); font-size: 0.72em; font-weight: 700; display: in
 /* ---------- painéis ---------- */
 .painel-fundo { position: fixed; inset: 0; display: grid; place-items: center; z-index: 28; background: rgba(16, 18, 34, 0.45); padding: 14px; animation: aparece 0.25s ease; }
 @keyframes aparece { from { opacity: 0; } }
-.painel { width: min(620px, 100%); max-height: calc(100vh - 28px); overflow: auto; padding: 0 0 22px; }
+.painel { width: min(620px, 100%); max-height: calc(100vh - 28px); max-height: calc(100dvh - 28px); overflow: auto; padding: 0 0 22px; }
 .painel > h2 { font-family: var(--serif); font-style: italic; font-weight: 600; font-size: 26px; color: var(--vinho); margin: 18px 28px 4px; }
 #painelCorpo { padding: 0 28px; }
 .fechar { position: absolute; top: 20px; right: 18px; width: 34px; height: 34px; font-size: 24px; line-height: 1; border-radius: 4px; z-index: 2; }
@@ -171,7 +172,7 @@ button.item:hover { border-color: var(--tinta); background: rgba(255,255,255,0.4
 
 /* decoração da árvore (painel lateral, sem esconder a árvore) */
 .painel-fundo.lateral { place-items: end; background: none; pointer-events: none; }
-.painel-fundo.lateral .painel { width: min(360px, 100%); pointer-events: auto; max-height: calc(100vh - 28px); }
+.painel-fundo.lateral .painel { width: min(360px, 100%); pointer-events: auto; max-height: calc(100vh - 28px); max-height: calc(100dvh - 28px); }
 
 /* ---------- modo foto ---------- */
 .foto { position: fixed; inset: 0; z-index: 26; pointer-events: none; }
@@ -184,7 +185,7 @@ button.item:hover { border-color: var(--tinta); background: rgba(255,255,255,0.4
 
 /* ---------- carta ---------- */
 .carta { position: fixed; inset: 0; display: grid; place-items: center; background: rgba(10, 14, 30, 0.55); z-index: 29; padding: 16px; animation: aparece 0.5s ease; }
-.papel { width: min(520px, 100%); max-height: calc(100vh - 32px); overflow: auto; padding: 34px 36px 28px;
+.papel { width: min(520px, 100%); max-height: calc(100vh - 32px); max-height: calc(100dvh - 32px); overflow: auto; padding: 34px 36px 28px;
   background-image: repeating-linear-gradient(180deg, transparent 0 31px, rgba(47, 90, 143, 0.14) 31px 32px); }
 .carta-data { font-family: var(--serif); font-style: italic; color: var(--tinta-suave); text-align: right; }
 #cartaTexto { font-family: var(--serif); font-size: 19px; line-height: 32px; margin: 16px 0 24px; color: var(--tinta); }
@@ -211,3 +212,50 @@ button.item:hover { border-color: var(--tinta); background: rgba(255,255,255,0.4
   .placa-area p:first-child { font-size: 15px; }
   .jogo-hud { top: 64px; }
 }
+
+/* ---------- estabilização (revisão) ---------- */
+/* B4: durante minigames os avisos descem para baixo do placar */
+body.em-minijogo .avisos { top: 118px; }
+@media (max-width: 640px) { body.em-minijogo .avisos { top: 164px; } }
+
+/* margens seguras (notch e barra inicial do iPhone) */
+.placa-area { top: calc(16px + env(safe-area-inset-top)); left: calc(16px + env(safe-area-inset-left)); }
+.hud-direita { top: calc(16px + env(safe-area-inset-top)); right: calc(16px + env(safe-area-inset-right)); }
+
+@media (pointer: coarse) {
+  .placa-area { top: calc(10px + env(safe-area-inset-top)); left: calc(10px + env(safe-area-inset-left)); }
+  .hud-direita { top: calc(10px + env(safe-area-inset-top)); right: calc(10px + env(safe-area-inset-right)); }
+  .joy { left: calc(24px + env(safe-area-inset-left)); bottom: calc(28px + env(safe-area-inset-bottom)); }
+  .toque-acoes { right: calc(20px + env(safe-area-inset-right)); bottom: calc(26px + env(safe-area-inset-bottom)); }
+  /* no toque não existe tecla E/P/Espaço: esconde os atalhos dentro dos botões */
+  .dialogo-botoes kbd, .foto-barra kbd { display: none; }
+}
+
+/* B5: celular em pé — a placa da área não invade os contadores */
+@media (max-width: 640px) {
+  .placa-area { max-width: calc(100vw - 20px - 196px); padding: 8px 12px 8px 10px; }
+  body.com-presentes .placa-area { max-width: calc(100vw - 20px - 262px); }
+  .placa-area .hora { display: none; }
+  .hud-direita { gap: 6px; }
+  .contador { padding: 7px 9px; font-size: 13px; }
+  .icone { width: 36px; height: 36px; }
+}
+
+/* B3: tela baixa (celular deitado) — cartão em duas colunas, com rolagem se faltar espaço */
+@media (max-height: 520px) {
+  .menu { align-items: center; padding: 10px calc(12px + env(safe-area-inset-right)) 10px calc(12px + env(safe-area-inset-left)); }
+  .menu-cartao { width: min(760px, 100%); max-height: calc(100vh - 20px); max-height: calc(100dvh - 20px); overflow: auto;
+    display: grid; grid-template-columns: 1fr 1fr; column-gap: 8px; padding-bottom: 14px; }
+  .menu-cartao .faixa-azulejo { grid-column: 1 / -1; height: 18px; background-size: 18px 18px; }
+  .menu-cartao > *:not(.faixa-azulejo) { margin-left: 22px; margin-right: 22px; grid-column: 1; }
+  .menu-cartao > .carregando, .menu-cartao > .escolha { grid-column: 2; grid-row: 2 / span 4; align-self: center; margin-top: 14px; }
+  .menu-cartao > .rodape { grid-column: 1 / -1; margin-top: 10px; }
+  .sobrescrito { margin-top: 14px; }
+  .titulo { font-size: 40px; }
+  .nomes { font-size: 19px; }
+  .lema { display: block; font-size: 13px; }
+  .duplo { margin: 6px 0 10px; }
+}
+
+.so-toque { display: none; }
+@media (pointer: coarse) { .so-toque { display: inline; } .so-teclado { display: none; } }

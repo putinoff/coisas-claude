@@ -70,6 +70,10 @@ export function construirPraca(ctx) {
     x: cap.corda.x, y: ty, z: cap.corda.z, raio: 2.2, rotulo: 'Tocar o sino', alturaDica: 2.4,
     acao: (p) => ctx.jogo.tocarSino(p),
   });
+  inter.adicionar({
+    x: cap.porta.x, y: cap.porta.y, z: cap.porta.z, raio: 2.0, rotulo: 'Bater na porta da capela', alturaDica: 3.0,
+    acao: (p) => ctx.jogo.baterPorta(p, ['Capela fechada', 'A porta está trancada. Um bilhete diz: "Abrimos na Missa do Galo. Enquanto isso, toquem o sino à direita."'], cap.porta),
+  });
 
   // presépio de barro (inspirado nas figuras do Alto do Moura)
   const px = -5.5, pz = IGREJA.z + 9.8, py = altura(px, pz);
@@ -169,7 +173,7 @@ export function construirPraca(ctx) {
       veg.planta(i % 2 ? 'hibisco' : 'bromeliaV', x + Math.cos(aa) * 0.8, z + Math.sin(aa) * 0.8, 0.6, y + 0.4);
     }
     veg.planta('buganvilia', x, z, 0.8, y + 0.4);
-    col.circulo(x, z, 1.6);
+    col.circulo(x, z, 1.6, { topo: y + 0.45 });
   }
   for (let i = 0; i < 10; i++) {
     const a = (i / 10) * Math.PI * 2 + 0.1;

@@ -8,11 +8,15 @@ export class Entrada {
     this.toqueOlhar = { dx: 0, dy: 0 };
     this.bloqueado = false; // quando um painel está aberto
     this.movel = matchMedia('(pointer: coarse)').matches;
+    this.capturar = () => false; // o jogo diz quando as teclas são dele (fora do menu e dos painéis)
 
     addEventListener('keydown', (e) => {
       if (e.target && /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
       const k = e.code;
-      if (['Tab', 'Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(k)) e.preventDefault();
+      // Enter/Espaço num botão focado já acionam o botão: não repassa ao jogo (evita ação dupla)
+      if (e.target && e.target.tagName === 'BUTTON' && e.target.offsetParent !== null && ['Enter', 'NumpadEnter', 'Space'].includes(k)) return;
+      // só toma Tab/Espaço/setas do navegador durante o jogo; no menu e nos painéis o teclado navega normalmente
+      if (this.capturar() && ['Tab', 'Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(k)) e.preventDefault();
       if (!this.teclas.has(k)) this.apertadas.add(k);
       this.teclas.add(k);
     });
@@ -20,8 +24,12 @@ export class Entrada {
     addEventListener('blur', () => this.teclas.clear());
 
     let ultimo = null;
+    const soltar = () => { this.mouse.arrastando = false; ultimo = null; };
+    canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+    canvas.addEventListener('pointercancel', soltar);
+    canvas.addEventListener('lostpointercapture', soltar);
     canvas.addEventListener('pointerdown', (e) => {
-      if (e.pointerType === 'touch') return;
+      if (e.pointerType === 'touch' || e.button !== 0) return; // só o botão principal gira a câmera
       this.mouse.arrastando = true;
       ultimo = [e.clientX, e.clientY];
       this.mouse.inicio = [e.clientX, e.clientY];
@@ -36,13 +44,18 @@ export class Entrada {
       ultimo = [e.clientX, e.clientY];
     });
     canvas.addEventListener('pointerup', (e) => {
-      if (e.pointerType === 'touch') return;
+      if (e.pointerType === 'touch' || e.button !== 0) return;
       this.mouse.arrastando = false;
       const ini = this.mouse.inicio;
       if (ini && Math.hypot(e.clientX - ini[0], e.clientY - ini[1]) < 5) this.mouse.clique = [e.clientX, e.clientY];
       ultimo = null;
     });
-    canvas.addEventListener('wheel', (e) => { e.preventDefault(); this.mouse.roda += Math.sign(e.deltaY); }, { passive: false });
+    // zoom proporcional à intensidade (trackpad manda muitos deltas pequenos; roda manda ~100 por dente)
+    canvas.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      const px = e.deltaY * (e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? 400 : 1);
+      this.mouse.roda += Math.max(-2, Math.min(2, px / 100));
+    }, { passive: false });
 
     // toque: metade direita da tela gira a câmera; toque curto = clique
     const toques = new Map();

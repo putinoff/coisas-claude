@@ -106,7 +106,7 @@ export function construirBosque(ctx) {
     veg.planta(i % 3 ? 'tufo' : 'arbusto', x, z, 1.2);
     if (i % 5 === 0) veg.rocha(x, z, 0.6 + r() * 0.5);
   }
-  col.circulo(LAGOA.x, LAGOA.z, LAGOA.r - 0.5);
+  col.circulo(LAGOA.x, LAGOA.z, LAGOA.r - 0.5, { topoCam: LAGOA.nivel + 0.2 });
 
   // lanternas de papel em postes de bambu ao longo da trilha
   const trilha = CAMINHOS[4].pts;
@@ -147,7 +147,7 @@ export function construirBosque(ctx) {
     halo.position.copy(chama.position);
     g.add(pote, bico, chama, halo);
     cena.add(g);
-    col.circulo(L.x, L.z, 0.5);
+    col.circulo(L.x, L.z, 0.5, { topoCam: y + 1.3 });
     const acesa = estado.tem('lamparinas', L.id);
     chama.visible = halo.visible = acesa;
     const obj = { ...L, chama, halo, acesa, y: y + 0.9 };
@@ -231,7 +231,7 @@ export function construirBosque(ctx) {
   lago.rotation.x = -Math.PI / 2;
   lago.position.set(SEG.x + 3.5, ys + 0.06, SEG.z + 3);
   cena.add(lago);
-  col.circulo(SEG.x + 3.5, SEG.z + 3, 2.3);
+  col.circulo(SEG.x + 3.5, SEG.z + 3, 2.3, { topoCam: ys + 0.2 });
   // banco para dois e a caixa de lembranças
   const b = banco(k, col, SEG.x + 3.2, SEG.z - 4.5, 0.2, COR.cal, 'azulejo');
   inter.adicionar({ x: b.x + Math.sin(0.2) * 0.8, y: b.y, z: b.z + Math.cos(0.2) * 0.8, raio: 1.8, rotulo: 'Sentar juntos na neve', alturaDica: 1.3, acao: () => ctx.jogo.sentarJuntos(b, true) });
@@ -239,7 +239,7 @@ export function construirBosque(ctx) {
   k.caixa(k.mats.madeira, COR.madeiraEscura, 0.9, 0.5, 0.6, cxx, cy, cxz, 0.8);
   k.caixa(k.mats.madeira, COR.vermelhoNatal, 0.94, 0.14, 0.64, cxx, cy + 0.5, cxz, 0.8);
   k.caixa(k.mats.liso, COR.ouro, 0.1, 0.16, 0.66, cxx, cy + 0.32, cxz, 0.8);
-  col.circulo(cxx, cxz, 0.6);
+  col.circulo(cxx, cxz, 0.6, { topo: cy + 0.7 });
   inter.adicionar({ x: cxx + 0.8, y: cy, z: cxz + 0.6, raio: 1.9, rotulo: 'Abrir a caixa de lembranças', alturaDica: 1.4, acao: (p) => ctx.jogo.abrirCarta(p) });
   // neve que só cai aqui
   const nN = 900;

@@ -129,7 +129,7 @@ export class Fauna {
       c.fase = r() * 10;
       fundirFilhos(c.g);
       cena.add(c.g);
-      ctx.col.circulo(c.pos.x, c.pos.z, 0.5);
+      ctx.col.circulo(c.pos.x, c.pos.z, 0.5, { topoCam: c.pos.y + 0.9 });
       this.capivaras.push(c);
       ctx.inter.adicionar({ x: c.pos.x, y: c.pos.y, z: c.pos.z, raio: 1.8, rotulo: 'Fazer carinho na capivara', alturaDica: 1.0, acao: (p) => ctx.jogo.carinhoCapivara(p, c) });
     }

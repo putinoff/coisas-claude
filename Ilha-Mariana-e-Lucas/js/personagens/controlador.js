@@ -5,6 +5,16 @@ import { Animador } from './poses.js';
 import { altura, pesoAreia, LAGOA } from '../mundo/mapa.js';
 import { amortecer, amortecerAng, angDif } from '../nucleo/util.js';
 
+// ponto seguro perto de (x,z): fora de colisores e fora da água funda; senão, junto do líder
+function pontoSeguro(colisao, x, z, raio, refX, refZ) {
+  for (const k of [1, 0.6, 0.3, 0]) {
+    const px = refX + (x - refX) * k, pz = refZ + (z - refZ) * k;
+    const [rx, rz] = colisao.resolver(px, pz, raio);
+    if (colisao.alturaEm(rx, rz) >= colisao.limiteAgua) return [rx, rz];
+  }
+  return [refX, refZ];
+}
+
 export class Personagem {
   constructor(id, cfg, cena) {
     this.id = id;
@@ -58,7 +68,7 @@ export class Personagem {
     this.vel.x = amortecer(this.vel.x, alvoVel.x, acel, dt);
     this.vel.y = amortecer(this.vel.y, alvoVel.y, acel, dt);
     let nx = this.pos.x + this.vel.x * dt, nz = this.pos.z + this.vel.y * dt;
-    [nx, nz] = colisao.mover(this.pos.x, this.pos.z, nx, nz, this.raio);
+    [nx, nz] = colisao.mover(this.pos.x, this.pos.z, nx, nz, this.raio, this.pos.y);
     const realVx = (nx - this.pos.x) / Math.max(dt, 1e-4), realVz = (nz - this.pos.z) / Math.max(dt, 1e-4);
     this.pos.x = nx; this.pos.z = nz;
     const chao = colisao.alturaEm(nx, nz);
@@ -141,7 +151,7 @@ export function atualizarPar(par, lider, dt, colisao) {
       // preso atrás de algo: contorna pela lateral
       if (antes.distanceTo(par.pos) < v * dt * 0.2) { par.pos.x += (-dz / d) * dt * 2.5; par.pos.z += (dx / d) * dt * 2.5; }
       a.tempo = (a.tempo || 0) + dt;
-      if (a.tempo > 6) { par.pos.set(a.x - (dx / d) * 1.2, 0, a.z - (dz / d) * 1.2); par.pos.y = colisao.alturaEm(par.pos.x, par.pos.z); }
+      if (a.tempo > 6) { const [sx, sz] = pontoSeguro(colisao, a.x - (dx / d) * 1.2, a.z - (dz / d) * 1.2, par.raio, a.x, a.z); par.pos.set(sx, colisao.alturaEm(sx, sz), sz); }
     }
     par.aplicarTransform(dt);
     return;
@@ -156,7 +166,9 @@ export function atualizarPar(par, lider, dt, colisao) {
   const d = Math.hypot(dx, dz);
   const dl = par.pos.distanceTo(lider.pos);
   if (dl > 28) {
-    par.posicionar(tx, tz, lider.rumo);
+    const [sx, sz] = pontoSeguro(colisao, tx, tz, par.raio, lider.pos.x, lider.pos.z);
+    par.posicionar(sx, sz, lider.rumo);
+    par.pos.y = colisao.alturaEm(sx, sz);
     par.aplicarTransform(dt);
     return;
   }

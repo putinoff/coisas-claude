@@ -81,20 +81,21 @@ export class Camera {
       this.alvo.y + Math.sin(this.pitch) * this.dist,
       this.alvo.z + Math.cos(this.yaw) * cp * this.dist
     );
-    // não atravessa casas e troncos: encurta a distância até antes do obstáculo
+    // não atravessa casas e troncos: encurta a distância até antes do obstáculo.
+    // o teste considera a altura de cada ponto do trajeto, então canteiros e bancos não puxam a câmera
+    let fracao = 1;
     if (this.colisao) {
       const n = 14;
       for (let i = 2; i <= n; i++) {
         const t = i / n;
         const x = this.alvo.x + (pos.x - this.alvo.x) * t, z = this.alvo.z + (pos.z - this.alvo.z) * t;
-        if (this.colisao.bloqueia(x, z)) {
-          const tt = Math.max(0.25, (i - 1.5) / n);
-          pos.lerpVectors(this.alvo, pos, tt);
-          this.dist = Math.min(this.dist, this.distAlvo * tt + 0.5);
-          break;
-        }
+        const y = this.alvo.y + (pos.y - this.alvo.y) * t;
+        if (this.colisao.bloqueia(x, z, y)) { fracao = Math.max(1.4 / Math.max(this.dist, 1.4), (i - 1.5) / n); break; }
       }
     }
+    // aproxima rápido (não deixa a parede aparecer), afasta devagar (sem tranco)
+    this.fracaoOclusao = amortecer(this.fracaoOclusao ?? 1, fracao, fracao < (this.fracaoOclusao ?? 1) ? 18 : 3, dt);
+    pos.lerpVectors(this.alvo, pos, this.fracaoOclusao);
     // não entra no chão
     const chao = altura(pos.x, pos.z) + 0.5;
     if (pos.y < chao) pos.y = chao;

@@ -133,6 +133,6 @@ export function construirMercado(ctx) {
     k.caixa(k.mats.madeira, COR.madeiraClara, 2.4, 0.08, 0.8, x, y + 0.75, z, a);
     for (const l of [-1, 1]) k.caixa(k.mats.madeira, COR.madeiraEscura, 0.08, 0.75, 0.7, x + Math.cos(a) * l, y, z - Math.sin(a) * l, a);
     for (const l of [-0.65, 0.65]) k.caixa(k.mats.madeira, COR.madeira, 2.4, 0.06, 0.3, x - Math.sin(a) * l, y + 0.45, z - Math.cos(a) * l, a);
-    col.caixa(x, z, 2.4, 2.0, a);
+    col.caixa(x, z, 2.4, 2.0, a, { topo: y + 0.85 });
   }
 }

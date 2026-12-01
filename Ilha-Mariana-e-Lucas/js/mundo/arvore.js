@@ -67,7 +67,7 @@ export class ArvoreDasFitas {
     borda.position.y = 0.66;
     g.add(canteiro, faixa, terra, borda);
     [canteiro, faixa, borda].forEach((m) => { m.receiveShadow = true; m.castShadow = true; });
-    colisao.circulo(x, z, 4.2);
+    colisao.circulo(x, z, 4.2, { topoCam: y0 + 0.7 });
 
     // mastro
     const tMad = madeira([140, 92, 58]).clone(); tMad.needsUpdate = true; tMad.repeat.set(1, 6);

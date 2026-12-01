@@ -6,7 +6,8 @@
 <title>Ilha de Natal — Lucas &amp; Mariana</title>
 <meta name="description" content="Uma pequena ilha natalina 3D, tropical e brasileira, feita para Lucas e Mariana.">
 <meta name="theme-color" content="#1c2440">
-<link rel="stylesheet" href="css/estilo.css?v=1">
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
+<link rel="stylesheet" href="css/estilo.css?v=2">
 <script type="importmap">
 { "imports": { "three": "./vendor/three.module.js", "three/addons/": "./vendor/addons/" } }
 </script>
@@ -113,7 +114,7 @@
 <div id="foto" class="foto oculto">
   <div class="foto-moldura" aria-hidden="true"></div>
   <div class="foto-barra">
-    <span>Arraste para enquadrar · roda para zoom</span>
+    <span class="so-teclado">Arraste para enquadrar · roda para zoom</span><span class="so-toque">Arraste para enquadrar · pinça para zoom</span>
     <button class="botao leve" id="fotoPose">Trocar pose <kbd>P</kbd></button>
     <button class="botao principal" id="fotoClique">Fotografar <kbd>Espaço</kbd></button>
     <button class="botao leve" id="fotoSair">Sair <kbd>F</kbd></button>
@@ -129,6 +130,6 @@
   </div>
 </div>
 
-<script type="module" src="js/main.js?v=1"></script>
+<script type="module" src="js/main.js?v=2"></script>
 </body>
 </html>

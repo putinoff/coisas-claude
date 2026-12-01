@@ -15,8 +15,8 @@ export function construirPraia(ctx) {
   const r = criarAleatorio(71);
   passarela(k, PASSARELA);
   ctx.alturaPier = pier(k, col, PIER);
-  col.plataforma(PIER.x - PIER.largura / 2, PIER.x + PIER.largura / 2, PIER.z0 - 0.5, PIER.z1 + 3.5, ctx.alturaPier);
-  col.plataforma(PIER.x - 2.5, PIER.x + 2.5, PIER.z1, PIER.z1 + 3.5, ctx.alturaPier);
+  col.plataforma(PIER.x - PIER.largura / 2, PIER.x + PIER.largura / 2, PIER.z0 - 0.5, PIER.z1, ctx.alturaPier);
+  col.plataforma(PIER.x - 2.5, PIER.x + 2.5, PIER.z1 - 0.5, PIER.z1 + 3.5, ctx.alturaPier);
 
   // quiosque do Noel
   const q = quiosque(k, col, QUIOSQUE.x, QUIOSQUE.z);
@@ -49,7 +49,7 @@ export function construirPraia(ctx) {
   const est = new THREE.Shape();
   for (let i = 0; i <= 10; i++) { const a = (i / 10) * Math.PI * 2 + Math.PI / 2; const rr = i % 2 ? 0.12 : 0.3; i ? est.lineTo(Math.cos(a) * rr, Math.sin(a) * rr) : est.moveTo(Math.cos(a) * rr, Math.sin(a) * rr); }
   k.geo(k.mats.liso, 0xe2734a, new THREE.ExtrudeGeometry(est, { depth: 0.06, bevelEnabled: false }), ax, ay + 2.9, az);
-  col.circulo(ax, az, 1.4);
+  col.circulo(ax, az, 1.4, { topoCam: ay + 3.2 });
   inter.adicionar({
     x: ax, y: ay, z: az + 1.6, raio: 2.2, rotulo: 'Olhar a árvore de areia', alturaDica: 2.6,
     acao: (p) => ctx.jogo.dialogo('Árvore de areia', 'Alguém passou a manhã inteira moldando essa árvore com balde e pazinha. As conchas foram catadas na maré baixa e a estrela-do-mar é de cerâmica, para nenhum bichinho sair prejudicado.', p),
@@ -67,7 +67,7 @@ export function construirPraia(ctx) {
     k.geo(k.mats.tecido, 0xb8312b, new THREE.CircleGeometry(0.5, 16), 0.04, 2.2, 1.4, 0, -Math.PI / 2, 0);
     k.caixa(k.mats.madeira, COR.madeiraEscura, 0.5, 0.35, 0.4, 0.2, 0.45, -1.4);
   });
-  col.caixa(jx, jz, 2.0, 4.6, 0.5);
+  col.caixa(jx, jz, 2.0, 4.6, 0.5, { topoCam: jy + 1.2 });
 
   // roda de altinha: bandeirinhas em círculo, cravadas na areia
   const ay2 = altura(ALTINHA.x, ALTINHA.z);

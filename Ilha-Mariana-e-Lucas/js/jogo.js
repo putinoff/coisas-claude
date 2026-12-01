@@ -14,6 +14,7 @@ import { Decorar } from './jogos/decorar.js';
 import { Altinha } from './jogos/altinha.js';
 import { amortecer } from './nucleo/util.js';
 import { Pista } from './musica/pista.js';
+import { Multijogador } from './rede/multijogador.js';
 
 const MOMENTOS = [[7.5, 'manhã'], [12, 'meio-dia'], [17.2, 'pôr do sol'], [20.5, 'noite'], [23.9, 'véspera da meia-noite']];
 
@@ -74,7 +75,44 @@ export class Jogo {
     }
     if (estado.d.gorroLiberado && estado.d.cacaConcluida) { /* gorro disponível no ateliê */ }
     this.ligarUI();
+    this.rede = new Multijogador(this); // jogo online (cada um no seu aparelho)
     this.musicas = new Pista(this); // aba de músicas e danças
+    this.registrarConvites();
+    for (const m of Object.values(this.minijogos)) m.ligarRede && m.ligarRede(this.rede);
+  }
+
+  // em dupla online o "par" é o personagem do outro jogador: nada aqui o move
+  get dupla() { return !!this.rede?.emDupla; }
+  get juntos() { return this.dupla ? [this.jog] : [this.jog, this.par]; }
+
+  // o que acontece quando o parceiro aceita (ou recebe) cada convite
+  registrarConvites() {
+    const r = this.rede;
+    const ocupado = () => (this.minijogo || this.foto || this.cinematica || this.jog.ocupado ? 'ocupado' : null);
+    r.aoConvite.abraco = {
+      motivo: () => ocupado() || (this.jog.pos.distanceTo(this.par.pos) > 4.5 ? 'longe' : null),
+      aceitar: () => {
+        // quem aceita caminha até o outro e os dois se abraçam
+        const j = this.jog, p = this.par;
+        const ang = Math.atan2(j.pos.x - p.pos.x, j.pos.z - p.pos.z);
+        const alvo = (j.alvoFixo = {
+          x: p.pos.x + Math.sin(ang) * 0.42, z: p.pos.z + Math.cos(ang) * 0.42, rumo: ang + Math.PI,
+          aoChegar: () => {
+            j.fazer('abracar', 3.2);
+            this.coracoesEm(j.pos.clone().lerp(p.pos, 0.5).setY(j.pos.y + 1.9), 6);
+            setTimeout(() => { if (j.alvoFixo === alvo) j.alvoFixo = null; }, 3300);
+          },
+        });
+        setTimeout(() => { if (j.alvoFixo === alvo && !alvo.chegou) j.alvoFixo = null; }, 5000);
+      },
+    };
+    r.aoConvite.troca = {
+      motivo: () => ocupado(),
+      aceitar: () => r.assumir(this.ativo === 'lucas' ? 'mariana' : 'lucas'),
+    };
+    for (const id of ['corrida', 'decorar', 'altinha']) {
+      r.aoConvite[id] = { motivo: () => ocupado(), aceitar: () => this.iniciarMinijogo(id, true) };
+    }
   }
 
   get jog() { return this.p[this.ativo]; }
@@ -102,6 +140,7 @@ export class Jogo {
   }
 
   comecar(quem) {
+    if (this.iniciado) return;
     this.ativo = quem;
     const { ui, camera, audio, estado } = this.ctx;
     ui.esconderMenu();
@@ -126,9 +165,11 @@ export class Jogo {
       return;
     }
     // pausa: com um painel aberto (exceto o lateral do Decorar) o mundo congela
-    this.pausaMundo = ui.painelAberto && this.minijogo?.id !== 'decorar';
+    // (online, com o parceiro na sala, o mundo não para: só o seu personagem fica parado)
+    this.pausaMundo = ui.painelAberto && this.minijogo?.id !== 'decorar' && !this.dupla;
     ambiente.pausado = this.pausaMundo;
     this.musicas.atualizar(dt);
+    this.rede.atualizar(dt);
     // hora acelerada pelo sino
     if (this.alvoHora !== null && !this.pausaMundo) {
       let d = this.alvoHora - ambiente.hora;
@@ -175,15 +216,17 @@ export class Jogo {
     // personagens
     entrada.bloqueado = bloq;
     let v = 0;
-    const pausadoJogo = this.minijogo && this.minijogo.id !== 'decorar' && ui.painelAberto;
+    const pausadoJogo = this.minijogo && this.minijogo.id !== 'decorar' && ui.painelAberto && !this.dupla;
     if (pausadoJogo) {
       for (const pp of Object.values(this.p)) pp.aplicarTransform(0);
     } else if (this.minijogo && this.minijogo.controla) {
       this.minijogo.atualizar(dt, t);
     } else {
-      v = atualizarJogador(this.jog, dt, entrada, camera, col, bloq || !!this.minijogo?.travado, !!this.minijogo?.semPulo);
+      // caminhada automática combinada (ex.: ir até o parceiro para o abraço)
+      if (this.jog.alvoFixo && this.dupla) { atualizarPar(this.jog, this.par, dt, col); v = this.jog.anim.velocidade; }
+      else v = atualizarJogador(this.jog, dt, entrada, camera, col, bloq || !!this.minijogo?.travado, !!this.minijogo?.semPulo);
       if (this.minijogo) this.minijogo.atualizar(dt, t);
-      if (!this.minijogo?.controlaPar) atualizarPar(this.par, this.jog, dt, col);
+      if (!this.minijogo?.controlaPar) { if (this.dupla) this.rede.atualizarPar(dt); else atualizarPar(this.par, this.jog, dt, col); }
     }
 
     // câmera
@@ -203,7 +246,7 @@ export class Jogo {
     } else ui.dica(null);
 
     // coletáveis
-    const coletados = coletaveis.atualizar(dt, t, [this.jog, this.par], estado.d.cacaAtiva && !estado.d.cacaConcluida);
+    const coletados = coletaveis.atualizar(dt, t, this.juntos, estado.d.cacaAtiva && !estado.d.cacaConcluida);
     for (const c of coletados) this.coletou(c);
 
     // zona e hora
@@ -235,6 +278,13 @@ export class Jogo {
 
   // ---------------- personagens ----------------
   trocar() {
+    if (this.dupla) {
+      // online: os dois precisam concordar (cada um assume o personagem do outro)
+      if (this.minijogo || this.jog.ocupado) return;
+      const outro = this.ativo === 'lucas' ? 'mariana' : 'lucas';
+      this.rede.convidar('troca').then((ok) => { if (ok && !this.minijogo) this.rede.assumir(outro); });
+      return;
+    }
     if (this.jog.ocupado || this.par.ocupado) return;
     this.ativo = this.ativo === 'lucas' ? 'mariana' : 'lucas';
     this.par.alvoFixo = null;
@@ -247,6 +297,15 @@ export class Jogo {
     if (this.bloqueado || this.jog.ocupado || this.minijogo) return;
     const j = this.jog, p = this.par;
     const perto = j.pos.distanceTo(p.pos) < 4;
+    if (this.dupla) {
+      // online: cada um faz o próprio gesto (o outro vê pela rede); o abraço é um convite
+      if (tipo === 'abracar') { this.rede.pedirAbraco(); return; }
+      if (perto && tipo !== 'acenar') j.rumo = Math.atan2(p.pos.x - j.pos.x, p.pos.z - j.pos.z);
+      if (tipo === 'acenar') j.fazer('acenar', 2.2);
+      else if (tipo === 'comemorar') { j.fazer('comemorar', 2.4); this.ctx.audio.sfx('pulo', { tom: 1.3 }); }
+      else if (tipo === 'dancar') j.fazer('dancar', 6, { par: perto });
+      return;
+    }
     if (tipo === 'acenar') {
       j.fazer('acenar', 2.2);
       if (perto) setTimeout(() => p.fazer('acenar', 2), 400);
@@ -308,7 +367,12 @@ export class Jogo {
     const j = this.jog, p = this.par;
     const [a1, a2] = b.assentos;
     const dj1 = Math.hypot(j.pos.x - a1.x, j.pos.z - a1.z), dj2 = Math.hypot(j.pos.x - a2.x, j.pos.z - a2.z);
-    const [mj, mp] = dj1 < dj2 ? [a1, a2] : [a2, a1];
+    let [mj, mp] = dj1 < dj2 ? [a1, a2] : [a2, a1];
+    if (this.dupla) {
+      // o parceiro já está num dos assentos: fica com o outro
+      const dp = (a) => Math.hypot(p.pos.x - a.x, p.pos.z - a.z);
+      if (dp(mj) < 0.6 && dp(mp) >= 0.6) [mj, mp] = [mp, mj];
+    }
     j.pos.set(mj.x, altura(mj.x, mj.z), mj.z);
     j.rumo = b.rot;
     j.vel.set(0, 0);
@@ -316,7 +380,7 @@ export class Jogo {
     const estadoPose = tipo === 'mirante' ? 'sentado' : 'sentado';
     j.anim.definir(estadoPose);
     j.ocupado = { tipo, banco: b, sair: { rotulo: 'Levantar', acao: () => this.levantar() } };
-    p.alvoFixo = {
+    if (!this.dupla) p.alvoFixo = {
       x: mp.x, z: mp.z, rumo: b.rot,
       aoChegar: () => {
         p.alvoFixo = null;
@@ -353,7 +417,7 @@ export class Jogo {
 
   levantar() {
     const { camera } = this.ctx;
-    for (const pp of [this.jog, this.par]) {
+    for (const pp of this.juntos) {
       pp.ocupado = null;
       pp.alvoFixo = null;
       pp.anim.aux.encostar = 0;
@@ -388,6 +452,7 @@ export class Jogo {
     const h = ambiente.hora;
     let prox = MOMENTOS.find(([m]) => m > h + 0.3) || MOMENTOS[0];
     this.alvoHora = prox[0];
+    this.rede.tocouSino(prox[0]);
     ui.aviso(`O sino toca… e o tempo corre até <b>${prox[1]}</b>.`, 3600);
   }
 
@@ -397,7 +462,7 @@ export class Jogo {
     ui.aviso('<b>Feliz Natal!</b> Olhem para o céu da praia.', 6000);
     fogos.lancar(26, new THREE.Vector3(10, 2, 72), 50, 0.4);
     audio.sfx('vitoria');
-    for (const pp of Object.values(this.p)) if (!pp.ocupado) pp.fazer('comemorar', 3);
+    for (const pp of this.juntos) if (!pp.ocupado) pp.fazer('comemorar', 3);
   }
 
   baterPorta(p, resposta, porta) {
@@ -412,7 +477,7 @@ export class Jogo {
     p.fazer('interagir', 1.2);
     this.ctx.ui.dialogo('Café Cajueiro', 'Dona Socorro passa o café no coador de pano e serve dois cafezinhos com um pedaço de bolo de macaxeira. "É por conta da casa, é Natal!"', [
       { rotulo: 'Brindar com o cafezinho', principal: true },
-    ]).then(() => { p.fazer('comemorar', 1.6); this.par.fazer('comemorar', 1.6); this.coracoesEm(p.pos.clone().setY(p.pos.y + 1.9), 3); });
+    ]).then(() => { p.fazer('comemorar', 1.6); if (!this.dupla) this.par.fazer('comemorar', 1.6); this.coracoesEm(p.pos.clone().setY(p.pos.y + 1.9), 3); });
   }
 
   padaria(p) {
@@ -439,7 +504,7 @@ export class Jogo {
           ui.fecharPainel();
           audio.sfx('presente', { volume: 0.5 });
           p.fazer('interagir', 1.2);
-          setTimeout(() => { p.fazer('comemorar', 1.4); this.par.fazer('acenar', 1.6); }, 900);
+          setTimeout(() => { p.fazer('comemorar', 1.4); if (!this.dupla) this.par.fazer('acenar', 1.6); }, 900);
           ui.aviso(`<b>${n}</b> — que delícia!`, 2400);
         } }, 'Provar / levar'),
       )),
@@ -458,6 +523,7 @@ export class Jogo {
         if (v !== 1) return;
         d.cacaAtiva = true;
         estado.salvar();
+        this.rede.enviarCaca();
         coletaveis.mostrarPresentes(true);
         ui.presentes(d.presentes.length, PRESENTES.length, true);
         ui.aviso('As pistas estão no menu de pausa, em <b>Pistas do Noel</b>.', 4500);
@@ -467,22 +533,32 @@ export class Jogo {
       const faltam = PRESENTES.filter((x) => !d.presentes.includes(x.id));
       if (faltam.length) {
         ui.dialogo('Noel de Bermuda', `Ainda faltam ${faltam.length}. Uma dica: "${faltam[0].pista}" — e quando chegarem pertinho, o presente brilha!`);
-      } else {
-        d.cacaConcluida = true;
-        d.gorroLiberado = true;
-        estado.salvar();
-        ui.presentes(PRESENTES.length, PRESENTES.length, false);
-        ui.dialogo('Noel de Bermuda', 'Todos os oito! Vocês salvaram o meu Natal. Tomem: dois gorros de Noel, feitos de algodão fresquinho, para o calor. E olhem para o céu!').then(() => {
-          for (const pp of Object.values(this.p)) { pp.boneco.vestirGorro(true); pp.boneco.cfg.gorro = true; pp.fazer('comemorar', 3); }
-          this.ap.lucas.gorro = this.ap.mariana.gorro = true;
-          salvarAparencia(this.ap);
-          fogos.lancar(14, new THREE.Vector3(12, 2, 66), 30, 0.3);
-          audio.sfx('vitoria');
-        });
-      }
+      } else this.concluirCaca(false);
     } else {
       ui.dialogo('Noel de Bermuda', 'Obrigado de novo, meninos! Esse ano eu vou entregar os presentes de jangada. Feliz Natal!');
     }
+  }
+
+  // fim da caça (aqui ou no aparelho do parceiro): os dois ganham os gorros
+  concluirCaca(peloParceiro) {
+    const { estado, ui, fogos, audio } = this.ctx;
+    const d = estado.d;
+    if (d.cacaConcluida) return;
+    d.cacaConcluida = true;
+    d.gorroLiberado = true;
+    estado.salvar();
+    ui.presentes(PRESENTES.length, PRESENTES.length, false);
+    if (!peloParceiro) this.rede.enviarCaca();
+    const premiar = () => {
+      for (const pp of this.juntos) { pp.boneco.vestirGorro(true); pp.boneco.cfg.gorro = true; pp.fazer('comemorar', 3); }
+      if (this.dupla) { this.ap[this.ativo].gorro = true; this.ap[this.ativo].bone = false; } else this.ap.lucas.gorro = this.ap.mariana.gorro = true;
+      salvarAparencia(this.ap);
+      this.rede.aparenciaMudou();
+      fogos.lancar(14, new THREE.Vector3(12, 2, 66), 30, 0.3);
+      audio.sfx('vitoria');
+    };
+    if (peloParceiro) { ui.aviso(`${this.par.nome} levou os oito presentes ao Noel! Vocês ganharam <b>gorros de Noel</b>.`, 5000); premiar(); }
+    else ui.dialogo('Noel de Bermuda', 'Todos os oito! Vocês salvaram o meu Natal. Tomem: dois gorros de Noel, feitos de algodão fresquinho, para o calor. E olhem para o céu!').then(premiar);
   }
 
   coletou(c) {
@@ -504,6 +580,7 @@ export class Jogo {
       audio.sfx('presente');
       ui.presentes(n, PRESENTES.length, true);
       ui.aviso(n === PRESENTES.length ? '<b>Todos os presentes!</b> Voltem ao quiosque do Noel.' : `Presente <b>${n}/${PRESENTES.length}</b> encontrado!`, 3200);
+      this.rede.enviarCaca();
       this.jog.fazer('comemorar', 1.6);
       this.coracoesEm(this.jog.pos.clone().setY(this.jog.pos.y + 2), 3);
     }
@@ -554,7 +631,7 @@ export class Jogo {
     setTimeout(() => {
       if (this.jog.ocupado?.banco !== b || this.ctx.ui.ocupada || this.minijogo) return;
       if (ambiente.noite > 0.5) {
-        for (const pp of Object.values(this.p)) pp.anim.definir('olharCeu');
+        for (const pp of this.juntos) pp.anim.definir('olharCeu');
         this.ctx.estrelasCadentes = true;
         ui.dialogo('Mirante das Estrelas', 'Daqui dá para ver a ilha inteira piscando lá embaixo. Uma estrela cadente risca o céu…', [
           { rotulo: 'Só olhar', valor: 0 }, { rotulo: 'Fazer um pedido juntos', principal: true, valor: 1 },
@@ -608,6 +685,18 @@ export class Jogo {
   dancarCoreto(c) {
     const { camera, audio } = this.ctx;
     const j = this.jog, p = this.par;
+    if (this.dupla) {
+      // online: cada um ocupa o próprio lado do coreto; juntos, viram um par dançando
+      const lado = j.id === 'lucas' ? -1 : 1;
+      j.pos.set(c.x + lado * 0.55, c.piso, c.z);
+      j.rumo = -lado * Math.PI / 2;
+      j.fazer('dancar', 9999, { par: true });
+      j.ocupado = { tipo: 'coreto', sair: { rotulo: 'Parar de dançar', acao: () => { this.levantar(); j.pararAcao(); j.pos.set(c.x + lado * 0.6, c.piso, c.z + 4.6); } } };
+      camera.enquadrar(new THREE.Vector3(c.x + 5, c.piso + 2.6, c.z + 6), new THREE.Vector3(c.x, c.piso + 1.0, c.z));
+      this.coracoesEm(new THREE.Vector3(c.x, c.piso + 2, c.z), 5);
+      audio.sfx('abrir');
+      return;
+    }
     j.pos.set(c.x - 0.55, c.piso, c.z);
     p.pos.set(c.x + 0.55, c.piso, c.z);
     j.rumo = Math.PI / 2; p.rumo = -Math.PI / 2;
@@ -623,6 +712,7 @@ export class Jogo {
   abrirAtelie() {
     const { ui, estado } = this.ctx;
     let quem = this.ativo;
+    const dupla = this.dupla; // online: cada um só muda o próprio personagem
     const corpo = h('div');
     const desenhar = () => {
       corpo.innerHTML = '';
@@ -632,6 +722,7 @@ export class Jogo {
         pp.boneco.montar(this.ap[quem]);
         pp.boneco.ajustarTopo();
         salvarAparencia(this.ap);
+        if (quem === this.ativo) this.rede.aparenciaMudou();
       };
       const cores = (lista, chave) => h('div', { class: 'cores' }, ...lista.map((c) => h('button', {
         class: 'cor' + (cfg[chave] === c ? ' ativa' : ''), style: `background:${c}`, 'aria-label': nomeCor(chave, c), title: nomeCor(chave, c),
@@ -641,7 +732,7 @@ export class Jogo {
         class: 'chip' + (cfg[chave] === v ? ' ativa' : ''), onclick: () => { cfg[chave] = v; aplicar(); desenhar(); },
       }, n)));
       corpo.append(
-        h('div', { class: 'abas' }, ...['lucas', 'mariana'].map((k) => h('button', { class: 'chip' + (quem === k ? ' ativa' : ''), onclick: () => { quem = k; desenhar(); } }, this.ap[k].nome))),
+        h('div', { class: 'abas' }, ...(dupla ? [this.ativo] : ['lucas', 'mariana']).map((k) => h('button', { class: 'chip' + (quem === k ? ' ativa' : ''), onclick: () => { quem = k; desenhar(); } }, this.ap[k].nome))),
         h('p', { class: 'sub' }, 'Dona Rosa ajusta tudo na hora. As mudanças ficam salvas neste navegador.'),
         h('div', { class: 'campo' }, h('span', { class: 'rotulo' }, 'Tom de pele'), cores(OPCOES.pele, 'pele')),
         h('div', { class: 'campo' }, h('span', { class: 'rotulo' }, 'Cabelo'), chips(OPCOES.cabeloEstilo, 'cabeloEstilo')),
@@ -663,8 +754,17 @@ export class Jogo {
   }
 
   // ---------------- minijogos ----------------
-  iniciarMinijogo(id) {
+  // online (em dupla) o minigame é cooperativo: primeiro o convite; quando o parceiro aceita,
+  // os dois aparelhos entram juntos (deRede = já combinado)
+  iniciarMinijogo(id, deRede = false) {
     const { ui } = this.ctx;
+    if (this.dupla && !deRede) {
+      if (!this.rede.aoVivo) { ui.aviso(`${this.par.nome} está sem conexão agora.`, 2600); return; }
+      ui.fecharPainel();
+      if (ui.dialogoAberto) ui.fecharDialogo();
+      this.rede.convidar(id).then((ok) => { if (ok && this.dupla) this.iniciarMinijogo(id, true); });
+      return;
+    }
     if (this.minijogo) { const antigo = this.minijogo; antigo.desistir(); if (this.minijogo === antigo) { this.minijogo = null; ui.esconderJogoHud(); } }
     if (ui.dialogoAberto) ui.fecharDialogo();
     ui.fecharPainel();
@@ -689,7 +789,8 @@ export class Jogo {
     const itens = [
       ['Continuar', 'Voltar para a ilha', () => ui.fecharPainel()],
       ...(this.minijogo ? [['Sair do minigame', 'Voltar a explorar a ilha', () => { const m = this.minijogo; ui.fecharPainel(); if (this.minijogo === m) m.desistir(); }]] : []),
-      ['Minigames', 'Corrida, decoração, caça e altinha', () => this.painelMinijogos()],
+      ['Minigames', this.dupla ? `Em dupla com ${this.par.nome}: corrida, decoração e altinha` : 'Corrida, decoração, caça e altinha', () => this.painelMinijogos()],
+      ['Jogar juntos', this.rede.sala ? `Sala ${this.rede.textoEstado()[1]}` : this.rede.disponivel ? 'Cada um no seu aparelho' : 'Online não configurado', () => this.rede.painelSala()],
       ...(d.cacaAtiva && !d.cacaConcluida ? [['Pistas do Noel', `${d.presentes.length} de ${PRESENTES.length} presentes encontrados`, () => this.painelPistas()]] : []),
       ['Caderno da ilha', `${d.estrelas.length}/12 estrelas · ${d.descobertas.length}/7 lugares`, () => this.painelCaderno()],
       ['Álbum de fotos', this.album.length ? `${this.album.length} foto(s) nesta visita` : (this.ctx.entrada.movel ? 'Use o ícone da câmera' : 'Tire fotos com F'), () => this.painelAlbum()],
@@ -780,7 +881,7 @@ export class Jogo {
 
   irPara(x, z, rumo = Math.PI) {
     this.jog.posicionar(x, z, rumo);
-    this.par.posicionar(x + 1, z + 0.5, rumo);
+    if (!this.dupla) this.par.posicionar(x + 1, z + 0.5, rumo);
     this.ctx.camera.alvo.copy(this.jog.pos);
   }
 
@@ -790,7 +891,7 @@ export class Jogo {
     if (this.foto) {
       this.foto = null;
       ui.modoFoto(false);
-      for (const pp of Object.values(this.p)) if (!pp.ocupado) pp.anim.definir('parado');
+      for (const pp of this.juntos) if (!pp.ocupado) pp.anim.definir('parado');
       camera.limites.min = 3;
       camera.seguir();
       return;
@@ -810,7 +911,7 @@ export class Jogo {
   aplicarPose() {
     const combos = [[0, 0], [1, 1], [0, 2], [3, 3], [2, 1]];
     const [a, b] = combos[this.foto.pose % combos.length];
-    for (const [pp, i] of [[this.jog, a], [this.par, b]]) if (!pp.ocupado) pp.anim.definir('poseFoto', { poseFoto: i });
+    for (const [pp, i] of [[this.jog, a], [this.par, b]].slice(0, this.dupla ? 1 : 2)) if (!pp.ocupado) pp.anim.definir('poseFoto', { poseFoto: i });
   }
   trocarPose() { if (!this.foto) return; this.foto.pose++; this.aplicarPose(); this.ctx.audio.sfx('clique'); }
 
@@ -821,13 +922,14 @@ export class Jogo {
     const meio = this.jog.pos.clone().lerp(this.par.pos, 0.5);
     meio.y -= 0.35;
     // os dois olham para a câmera
-    for (const pp of [this.jog, this.par]) {
+    for (const pp of this.juntos) {
       if (!pp.ocupado) {
         const ang = Math.atan2(camera.cam.position.x - pp.pos.x, camera.cam.position.z - pp.pos.z);
         pp.rumo = pp.rumo + Math.atan2(Math.sin(ang - pp.rumo), Math.cos(ang - pp.rumo)) * Math.min(1, dt * 4);
       }
       pp.aplicarTransform(dt);
     }
+    if (this.dupla) this.rede.atualizarPar(dt);
     entrada.bloqueado = false;
     camera.atualizar(dt, entrada, meio, null, false);
     atualizarMundo(this.ctx, dt, t, this.ctx.ambiente.noite, this.jog);

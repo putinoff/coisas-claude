@@ -12,6 +12,7 @@ import { analisarAudio } from './analisador.js';
 import { VERSAO_ANALISE } from './analise.js';
 import { armazem } from './armazem.js';
 import { amortecerAng } from '../nucleo/util.js';
+import { DancaDupla } from './dupla.js';
 
 const TAXA_FILTRO = 18;                 // mesma taxa do animador no estado 'coreografia'
 // compensa o atraso do filtro de suavização da pose (≈ 1/taxa; medido: 45 ms a 60 quadros/s)
@@ -47,7 +48,10 @@ export class Pista {
     this.tUI = 0;
     this.montarUI();
     this.carregarSalvos();
+    this.dupla = new DancaDupla(this); // online: dança do parceiro e dança a dois
   }
+
+  get emDupla() { return !!this.dupla && this.dupla.ativa; }
 
   // ======================= interface =======================
   montarUI() {
@@ -57,12 +61,14 @@ export class Pista {
       agora: $('musAgora'), total: $('musTotal'), prog: $('musProgresso'), tocar: $('musTocar'), parar: $('musParar'),
       dancar: $('musDancar'), quem: $('musQuem'), arquivos: $('musArquivos'), entrada: $('musEntrada'), capa: $('musCapa'),
       esquecer: $('musEsquecer'), ajuste: $('musAjuste'), ajusteTexto: $('musAjusteTexto'), marcar: $('musMarcar'), desfazer: $('musDesfazer'),
+      dupla: $('musDupla'), duplaTexto: $('musDuplaTexto'), duplaBt: $('musDuplaBt'),
     };
     const e = this.el;
     e.botao.addEventListener('click', () => { e.botao.blur(); this.alternar(); });
     e.fechar.addEventListener('click', () => this.fechar());
     e.tocar.addEventListener('click', () => this.botaoTocar());
-    e.parar.addEventListener('click', () => this.interromper());
+    e.parar.addEventListener('click', () => (this.emDupla ? this.dupla.comandoParar() : this.interromper()));
+    e.duplaBt.addEventListener('click', () => { e.duplaBt.blur(); this.emDupla ? this.dupla.sair() : this.dupla.convidar(); });
     e.dancar.addEventListener('click', () => this.alternarDanca());
     e.arquivos.addEventListener('click', () => { this.alvoArquivo = null; e.entrada.multiple = true; e.entrada.click(); });
     e.entrada.addEventListener('change', () => { this.receberArquivos([...e.entrada.files], this.alvoArquivo); e.entrada.value = ''; });
@@ -71,12 +77,17 @@ export class Pista {
     e.desfazer.addEventListener('click', () => this.desfazerAjuste());
     // barra de progresso: arrastar não briga com a atualização; soltar faz a busca
     e.prog.addEventListener('input', () => { this.arrastando = true; e.agora.textContent = formatarTempo((e.prog.value / 1000) * this.rep.duracao); });
-    e.prog.addEventListener('change', () => { this.arrastando = false; if (this.rep.duracao) this.buscar((e.prog.value / 1000) * this.rep.duracao); });
+    e.prog.addEventListener('change', () => {
+      this.arrastando = false;
+      if (!this.rep.duracao) return;
+      const t = (e.prog.value / 1000) * this.rep.duracao;
+      if (this.emDupla) this.dupla.comandoBuscar(t); else this.buscar(t);
+    });
     e.painel.addEventListener('keydown', (ev) => { if (ev.key === 'Escape') { ev.stopPropagation(); this.fechar(); } });
     this.itens = PLAYLIST.map((m, i) => {
       const dur = h('span', { class: 'mus-dur' });
       const eq = h('span', { class: 'mus-eq', 'aria-hidden': 'true' }, h('i'), h('i'), h('i'));
-      const bt = h('button', { class: 'mus-item', 'data-i': i, onclick: () => this.selecionar(i, true) },
+      const bt = h('button', { class: 'mus-item', 'data-i': i, onclick: () => (this.emDupla ? this.dupla.comandoTocar(i) : this.selecionar(i, true)) },
         h('span', { class: 'mus-num' }, String(i + 1).padStart(2, '0')),
         h('span', { class: 'mus-txt' }, h('b', {}, m.titulo), h('small', {}, m.artista), dur),
         eq);
@@ -121,6 +132,15 @@ export class Pista {
     e.artista.textContent = m.artista;
     e.quem.innerHTML = `Quem dança: <b>${this.jogo.jog.nome}</b>`;
     this.el.painel.classList.toggle('com-musica', r.estado !== 'parado');
+    // online: convite para dançar junto / sair da dança a dois
+    const dupla = this.jogo.rede?.emDupla;
+    e.dupla.classList.toggle('oculto', !dupla);
+    if (dupla) {
+      const par = this.jogo.par.nome;
+      e.dupla.classList.toggle('ativa', this.emDupla);
+      e.duplaTexto.innerHTML = this.emDupla ? `Dançando junto com <b>${par}</b>` : `${par} está na ilha com você`;
+      e.duplaBt.textContent = this.emDupla ? 'Dançar sozinho' : `Dançar com ${par}`;
+    }
   }
 
   status(txt) { if (this._status !== txt) { this._status = txt; this.el.status.textContent = txt; } }
@@ -212,9 +232,10 @@ export class Pista {
       if (!reg.duracao) { delete this.arquivos[m.id]; naoReconhecidos.push(f.name); continue; }
       try { await armazem.salvar({ id: m.id, blob: f, nome: f.name, duracao: reg.duracao, mapa: null }); } catch { /* sem espaço: vale só nesta visita */ }
       // se for a música tocando, passa a usar o arquivo
-      if (this.atual && this.atual.m === m && this.rep.estado !== 'parado') this.selecionar(PLAYLIST.indexOf(m), true);
+      if (this.atual && this.atual.m === m && this.rep.estado !== 'parado' && !this.emDupla) this.selecionar(PLAYLIST.indexOf(m), true);
     }
     this.desenharLista();
+    this.dupla.enviarArquivos();
     if (naoReconhecidos.length) ui.aviso(`Não reconheci: <b>${naoReconhecidos.slice(0, 3).join(', ')}</b>${naoReconhecidos.length > 3 ? '…' : ''}. Use o botão de pasta ao lado da música.`, 5200);
     else if (files.length) ui.aviso(files.length === 1 ? 'Arquivo guardado neste navegador.' : `${files.length} arquivos guardados neste navegador.`, 2600);
   }
@@ -224,18 +245,27 @@ export class Pista {
     try { await armazem.limpar(); } catch { /* nada salvo */ }
     if (this.atual && this.atual.fonte === 'seu') this.interromper();
     this.desenharLista();
+    this.dupla.enviarArquivos();
     this.ctx.ui.aviso('Os arquivos de música foram apagados deste navegador.', 2600);
   }
 
   // ======================= reprodução =======================
   botaoTocar() {
     const r = this.rep;
+    if (this.emDupla) {
+      const s = this.dupla.sessao;
+      if (s.est === 'tocando' || s.est === 'preparando') this.dupla.comandoPausar();
+      else if (s.est === 'pausado' && s.id === PLAYLIST[this.sel].id) this.dupla.comandoRetomar();
+      else this.dupla.comandoTocar(this.sel);
+      return;
+    }
     if (r.estado === 'tocando') { r.pausar(); this.desenharTransporte(); this.desenharLista(); return; }
     if (r.estado === 'pausado' && this.atual && this.atual.m === PLAYLIST[this.sel]) { this.querDancar = true; r.retomar().then(() => { this.desenharTransporte(); this.desenharLista(); }); return; }
     this.selecionar(this.sel, true);
   }
 
-  async selecionar(i, tocar) {
+  // opcoes.aguardar: só carrega (a dança a dois decide quando tocar); opcoes.forcarEnsaio: ignora o arquivo
+  async selecionar(i, tocar, opcoes = {}) {
     const m = PLAYLIST[i];
     const pedido = ++this.pedido;
     this.sel = i;
@@ -251,7 +281,7 @@ export class Pista {
     this.ctx.audio.iniciar();
     this.ctx.audio.silenciarTrilha(true);
     const coreo = COREOGRAFIAS[m.id];
-    const a = this.arquivos[m.id];
+    const a = opcoes.forcarEnsaio ? null : this.arquivos[m.id];
     this.desenharTransporte();
     try {
       if (a) {
@@ -262,7 +292,7 @@ export class Pista {
         a.duracao = this.rep.duracao;
         this.atual = { m, fonte: a.origem, ritmo: a.mapa ? new Ritmo(adaptarNivel(a.mapa, coreo.bpm)) : null, coreo };
         delete this.carregando[m.id];
-        await this.rep.tocar(0);
+        if (!opcoes.aguardar) await this.rep.tocar(0);
         if (!a.mapa) this.analisar(m, a, pedido);
       } else {
         this.carregando[m.id] = 'gerando ensaio…';
@@ -276,7 +306,7 @@ export class Pista {
         delete this.carregando[m.id];
         this.rep.usarBuffer(ens.buffer);
         this.atual = { m, fonte: 'ensaio', ritmo: new Ritmo(adaptarNivel(ens.mapa, coreo.bpm)), coreo };
-        await this.rep.tocar(0);
+        if (!opcoes.aguardar) await this.rep.tocar(0);
       }
     } catch (err) {
       delete this.carregando[m.id];
@@ -378,7 +408,10 @@ export class Pista {
     at.ritmo = new Ritmo(adaptarNivel(a.mapa, at.coreo.bpm));
   }
 
-  interromper() {
+  // daDupla: o estado compartilhado mandou parar (não sai da dança a dois)
+  interromper(daDupla = false) {
+    if (!daDupla && this.emDupla) this.dupla.sair();
+    clearTimeout(this.dupla?.tInicio);
     this.pedido++;
     this.encerrarDanca();
     this.rep.parar();
@@ -390,6 +423,7 @@ export class Pista {
   }
 
   aoFim() {
+    if (this.emDupla) this.dupla.fimLocal();
     this.encerrarDanca();
     this.atual = null;
     this.ctx.audio.silenciarTrilha(false);
@@ -400,7 +434,7 @@ export class Pista {
   alternarDanca() {
     this.querDancar = !this.querDancar;
     if (!this.querDancar) this.encerrarDanca();
-    else if (this.rep.estado === 'parado') this.selecionar(this.sel, true);
+    else if (this.rep.estado === 'parado') { if (this.emDupla) this.dupla.comandoTocar(this.sel); else this.selecionar(this.sel, true); }
     this.desenharTransporte();
   }
 
@@ -429,9 +463,10 @@ export class Pista {
     this.tFolga = 0;
     d.giro = 0;
     d.vel.set(0, 0);
-    // vira de frente para a câmera
-    const cam = this.ctx.camera.cam.position;
-    this.rumoAlvo = Math.atan2(cam.x - d.pos.x, cam.z - d.pos.z);
+    // vira de frente para a câmera (na dança a dois, com o parceiro perto: de frente para ele)
+    const cam = this.ctx.camera.cam.position, par = this.jogo.par;
+    const juntos = this.emDupla && Math.hypot(par.pos.x - d.pos.x, par.pos.z - d.pos.z) < 4;
+    this.rumoAlvo = juntos ? Math.atan2(par.pos.x - d.pos.x, par.pos.z - d.pos.z) : Math.atan2(cam.x - d.pos.x, cam.z - d.pos.z);
     const fn = (p) => {
       if (this.atual !== atual || !atual.ritmo) return;
       const t = this.rep.tempo() + ANTECIPACAO;
@@ -478,7 +513,7 @@ export class Pista {
 
   // o par se afasta um pouco e assiste (sem invadir o espaço dos braços)
   cuidarDoPar(d) {
-    const par = d === this.jogo.jog ? this.jogo.par : null;
+    const par = d === this.jogo.jog && !this.jogo.dupla ? this.jogo.par : null; // online o par é do outro jogador
     if (!par || par.ocupado || (par.alvoFixo && par.alvoFixo !== this.alvoPar)) return;
     const dist = Math.hypot(par.pos.x - d.pos.x, par.pos.z - d.pos.z);
     if (this.alvoPar) {
@@ -513,6 +548,7 @@ export class Pista {
     else if (!j.pausaMundo && this.suspensa) { this.suspensa = false; if (this.rep.estado === 'pausado') this.rep.retomar().then(() => this.desenharTransporte()); }
 
     // minigame tem trilha própria: a música da pista é interrompida
+    if (j.minijogo && this.emDupla) this.dupla.sair();
     if (j.minijogo && (this.rep.estado !== 'parado' || this.atual)) {
       this.interromper();
       ui.aviso('A música da pista parou para o minigame.', 2600);
@@ -544,9 +580,14 @@ export class Pista {
     } else if (this.alvoPar) this.liberarPar();
     this.motivo = motivo;
 
+    this.dupla.atualizar(dt);
+    if (this._duplaUI !== `${!!j.rede.emDupla}${this.emDupla}${j.par.nome}`) { this._duplaUI = `${!!j.rede.emDupla}${this.emDupla}${j.par.nome}`; this.desenharTransporte(); }
     this.atualizarUI(dt);
     this.deslocarCamera();
   }
+
+  // pose da coreografia do parceiro online (null = ainda sem dados: ele faz o gingado genérico)
+  dancaRemota(pp) { return this.dupla.dancaRemota(pp); }
 
   atualizarUI(dt) {
     if (!this.aberto) return;

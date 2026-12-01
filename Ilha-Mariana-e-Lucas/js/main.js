@@ -96,11 +96,14 @@ async function iniciar() {
     }
   };
 
-  ui.mostrarEscolha((quem) => {
+  const comecar = (quem) => {
+    if (jogo.iniciado) return;
     audio.iniciar();
     audio.sfx('abrir');
     jogo.comecar(quem);
-  });
+  };
+  ui.mostrarEscolha(comecar);
+  jogo.rede.ligarMenu(comecar); // criar sala / entrar com código (multiplayer online)
   audio.musica('menu');
 }
 

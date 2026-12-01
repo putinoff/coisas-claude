@@ -24,7 +24,7 @@ Depois abra <http://localhost:5510>. Também funciona no GitHub Pages ou em qual
 | Espaço | pular |
 | Arrastar o mouse · roda | girar a câmera · zoom |
 | E ou Enter | interagir (aparece uma dica quando dá) |
-| Tab | trocar entre Lucas e Mariana |
+| Tab | trocar entre Lucas e Mariana (online: pede ao par) |
 | 1 · 2 · 3 · 4 | acenar · dançar · comemorar · abraçar |
 | M | aba de músicas e danças |
 | F | modo foto (P troca a pose, Espaço fotografa) |
@@ -77,6 +77,19 @@ Church · Angel · Often · Heartburn · Les · Duro Igual Concreto · Woo · Me
 - Andar, pular, interagir ou fazer um gesto interrompe a dança (o botão *Dançar* retoma). Na água,
   sentado ou no modo foto a dança espera; perto de paredes e árvores os braços se recolhem.
 
+## Jogar juntos (online)
+
+Cada um no seu aparelho, na mesma ilha: no menu inicial, **Criar sala** gera um código e um link;
+o par abre o link (ou digita o código) e toca em **Entrar**. Um controla o Lucas, o outro a Mariana.
+Dá para se ver andando pela ilha, trocar gestos e abraços, dançar juntos com a mesma música
+(aba de músicas → *Dançar com…*), jogar a corrida em equipe, a altinha a dois e decorar a árvore
+juntos, e a caça aos presentes vale para os dois.
+
+O online usa o **Supabase Realtime** (plano gratuito), porque o GitHub Pages só serve arquivos.
+A configuração leva poucos minutos e está em **[MULTIPLAYER.md](MULTIPLAYER.md)**: basta colar a
+URL e a chave pública do projeto em `js/rede/config.js`. Para testar sem o Supabase, rode
+`node ferramentas/servidor-local.mjs` e abra `http://localhost:5510/?rede=local` em duas janelas.
+
 ## Personalizar
 
 - **Aparência dos personagens:** `js/personagens/config.js` (pele, cabelo, rosto, roupa, acessórios). Também dá para mudar dentro do jogo, no Ateliê da Dona Rosa.
@@ -94,6 +107,10 @@ js/mundo/             mapa e terreno, mar, céu e ciclo do dia, construções, v
 js/personagens/       modelagem, anatomia, animação procedural e controle
 js/jogos/             corrida, decoração e altinha
 js/musica/            aba de músicas: playlist, reprodução, análise rítmica, ensaios e as 10 coreografias
+                      (dupla.js: dança do parceiro e dança a dois sincronizadas)
+js/rede/              jogo online: cliente do Supabase Realtime, sala, relógio comum, validação,
+                      personagem remoto e integração com o jogo (config.js: URL e chave pública)
+ferramentas/          servidor-local.mjs: serve o jogo e imita o Realtime para testes
 musicas/              (opcional) arquivos de áudio seus — ignorados pelo git
 vendor/               Three.js r187 (licença MIT)
 fontes/               Fraunces e Bricolage Grotesque (licença SIL OFL)

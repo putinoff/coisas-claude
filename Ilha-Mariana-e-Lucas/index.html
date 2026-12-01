@@ -7,7 +7,7 @@
 <meta name="description" content="Uma pequena ilha natalina 3D, tropical e brasileira, feita para Lucas e Mariana.">
 <meta name="theme-color" content="#1c2440">
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
-<link rel="stylesheet" href="css/estilo.css?v=3">
+<link rel="stylesheet" href="css/estilo.css?v=4">
 <script type="importmap">
 { "imports": { "three": "./vendor/three.module.js", "three/addons/": "./vendor/addons/" } }
 </script>
@@ -41,6 +41,17 @@
         <button class="botao leve" data-abrir="controles">Controles</button>
         <button class="botao leve" data-abrir="opcoes">Som e imagem</button>
       </div>
+      <!-- multiplayer online: cada um no seu aparelho -->
+      <div id="online" class="online">
+        <p class="rotulo">Jogar juntos, cada um no seu aparelho</p>
+        <button id="onVoltar" class="botao leve online-voltar oculto">Voltar para a sala</button>
+        <div class="online-linha">
+          <button id="onCriar" class="botao leve">Criar sala</button>
+          <input id="onCodigo" class="online-codigo" placeholder="código" maxlength="80" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Código da sala">
+          <button id="onEntrar" class="botao leve">Entrar</button>
+        </div>
+        <p id="onNota" class="online-nota" aria-live="polite"></p>
+      </div>
     </div>
     <p class="rodape">use fones para ouvir a trilha · feito com carinho</p>
   </div>
@@ -61,6 +72,7 @@
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10h18v11H3zM2 6h20v4H2zM12 6v15M12 6c-2-4-6-4-6-1s6 1 6 1 6 2 6-1-4-3-6 1"/></svg>
       <span id="qtdPresentes">0/8</span>
     </div>
+    <button class="chip-online oculto" id="btnOnline" aria-label="Jogar juntos: estado da sala"><i class="ponto"></i><span id="onlineTexto">online</span></button>
     <button class="icone" id="btnMusica" aria-label="Músicas e danças (M)" aria-expanded="false" aria-controls="musicas"><svg viewBox="0 0 24 24"><path d="M9 17.5V5.5l10-2v12"/><circle cx="6.5" cy="17.5" r="2.5"/><circle cx="16.5" cy="15.5" r="2.5"/></svg></button>
     <button class="icone" id="btnFoto" aria-label="Modo foto (F)"><svg viewBox="0 0 24 24"><path d="M4 7h3l2-2h6l2 2h3v12H4z"/><circle cx="12" cy="13" r="3.5"/></svg></button>
     <button class="icone" id="btnPausa" aria-label="Pausa (Esc)"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button>
@@ -69,6 +81,13 @@
     <p id="jogoNome">Corrida dos Presentes</p>
     <div class="jogo-numeros"><span id="jogoPontos">0</span><span id="jogoTempo">60</span></div>
     <p id="jogoDica" class="jogo-dica"></p>
+  </div>
+  <!-- parceiro online: nome sobre a cabeça (ou seta na borda quando está fora da tela) -->
+  <div id="rotuloPar" class="rotulo-par oculto" aria-hidden="true"><b></b><small></small><i class="seta"></i></div>
+  <!-- convite do parceiro (abraço, dança, minigame, troca de personagem) -->
+  <div id="convite" class="convite oculto" role="alertdialog" aria-live="assertive" aria-labelledby="conviteTexto">
+    <p id="conviteTexto"></p>
+    <div class="convite-botoes"><button id="conviteNao" class="botao leve">Agora não</button><button id="conviteSim" class="botao principal">Aceitar</button></div>
   </div>
   <div id="dica" class="dica oculto"><kbd>E</kbd><span id="dicaTexto">Sentar</span></div>
   <div id="atalhos" class="atalhos">
@@ -109,6 +128,7 @@
         <button class="mus-bt principal" id="musTocar" aria-label="Tocar" title="Tocar"></button>
         <button class="mus-bt dancar" id="musDancar" aria-pressed="true">Dançando</button>
       </div>
+      <div class="mus-dupla oculto" id="musDupla"><span id="musDuplaTexto"></span><button class="chip" id="musDuplaBt">Dançar junto</button></div>
       <p class="mus-status" id="musStatus" aria-live="polite"></p>
       <p class="mus-passo" id="musPasso"></p>
       <div class="mus-ajuste oculto" id="musAjuste">
@@ -178,6 +198,6 @@
   </div>
 </div>
 
-<script type="module" src="js/main.js?v=3"></script>
+<script type="module" src="js/main.js?v=4"></script>
 </body>
 </html>

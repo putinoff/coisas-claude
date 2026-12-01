@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=no">
+<title>Ilha de Natal — Lucas &amp; Mariana</title>
+<meta name="description" content="Uma pequena ilha natalina 3D, tropical e brasileira, feita para Lucas e Mariana.">
+<meta name="theme-color" content="#1c2440">
+<link rel="stylesheet" href="css/estilo.css?v=1">
+<script type="importmap">
+{ "imports": { "three": "./vendor/three.module.js", "three/addons/": "./vendor/addons/" } }
+</script>
+</head>
+<body>
+<canvas id="cena" aria-label="Ilha de Natal em 3D"></canvas>
+<div class="grao" aria-hidden="true"></div>
+
+<!-- ============ CARREGANDO + MENU INICIAL ============ -->
+<section id="menu" class="menu">
+  <div class="menu-cartao">
+    <div class="faixa-azulejo" aria-hidden="true"></div>
+    <p class="sobrescrito">uma ilha feita para</p>
+    <h1 class="titulo">Ilha de Natal</h1>
+    <p class="nomes"><span>Lucas</span><svg class="estrelinha" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1.5l2.6 6.6 7 .5-5.4 4.5 1.8 6.9L12 16.2 5.9 20l1.8-6.9L2.4 8.6l7-.5z"/></svg><span>Mariana</span></p>
+    <p class="lema">Um Natal pé na areia, com cheiro de caju, bandeirinhas na rua e uma árvore feita de fitas.</p>
+
+    <div id="carregando" class="carregando">
+      <div class="barra"><i id="barra"></i></div>
+      <p id="carregandoTexto">preparando a ilha…</p>
+    </div>
+
+    <div id="escolha" class="escolha oculto">
+      <p class="rotulo">Começar como</p>
+      <div class="duplo" role="radiogroup" aria-label="Personagem">
+        <button class="opcao ativa" data-quem="lucas" role="radio" aria-checked="true">Lucas</button>
+        <button class="opcao" data-quem="mariana" role="radio" aria-checked="false">Mariana</button>
+      </div>
+      <button id="comecar" class="botao principal">Começar a explorar</button>
+      <div class="linha-botoes">
+        <button class="botao leve" data-abrir="controles">Controles</button>
+        <button class="botao leve" data-abrir="opcoes">Som e imagem</button>
+      </div>
+    </div>
+    <p class="rodape">use fones para ouvir a trilha · feito com carinho</p>
+  </div>
+</section>
+
+<!-- ============ HUD ============ -->
+<div id="hud" class="hud oculto">
+  <div class="placa-area">
+    <p id="areaNome">Praça da Árvore das Fitas</p>
+    <p id="areaHora" class="hora">17:00 · tarde</p>
+  </div>
+  <div class="hud-direita">
+    <div class="contador" title="Estrelas de palha encontradas">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1.5l2.6 6.6 7 .5-5.4 4.5 1.8 6.9L12 16.2 5.9 20l1.8-6.9L2.4 8.6l7-.5z"/></svg>
+      <span id="qtdEstrelas">0/12</span>
+    </div>
+    <div id="contPresentes" class="contador presentes oculto" title="Presentes do Noel">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10h18v11H3zM2 6h20v4H2zM12 6v15M12 6c-2-4-6-4-6-1s6 1 6 1 6 2 6-1-4-3-6 1"/></svg>
+      <span id="qtdPresentes">0/8</span>
+    </div>
+    <button class="icone" id="btnFoto" aria-label="Modo foto (F)"><svg viewBox="0 0 24 24"><path d="M4 7h3l2-2h6l2 2h3v12H4z"/><circle cx="12" cy="13" r="3.5"/></svg></button>
+    <button class="icone" id="btnPausa" aria-label="Pausa (Esc)"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button>
+  </div>
+  <div id="jogoHud" class="jogo-hud oculto">
+    <p id="jogoNome">Corrida dos Presentes</p>
+    <div class="jogo-numeros"><span id="jogoPontos">0</span><span id="jogoTempo">60</span></div>
+    <p id="jogoDica" class="jogo-dica"></p>
+  </div>
+  <div id="dica" class="dica oculto"><kbd>E</kbd><span id="dicaTexto">Sentar</span></div>
+  <div id="atalhos" class="atalhos">
+    <span><kbd>WASD</kbd> andar</span><span><kbd>Shift</kbd> correr</span><span><kbd>Espaço</kbd> pular</span>
+    <span><kbd>Tab</kbd> trocar</span><span><kbd>1</kbd>–<kbd>4</kbd> gestos</span><span><kbd>F</kbd> foto</span>
+  </div>
+  <div id="gestos" class="gestos">
+    <button data-gesto="acenar"><kbd>1</kbd>Acenar</button>
+    <button data-gesto="dancar"><kbd>2</kbd>Dançar</button>
+    <button data-gesto="comemorar"><kbd>3</kbd>Comemorar</button>
+    <button data-gesto="abracar"><kbd>4</kbd>Abraçar</button>
+  </div>
+  <div id="toques" class="toques">
+    <div id="joy" class="joy"><i id="joyBotao"></i></div>
+    <div class="toque-acoes">
+      <button id="tAcao" class="t-acao">E</button>
+      <button id="tPulo" class="t-pulo" aria-label="Pular">↑</button>
+      <button id="tTroca" class="t-troca" aria-label="Trocar personagem">⇄</button>
+    </div>
+  </div>
+</div>
+
+<div id="avisos" class="avisos" aria-live="polite"></div>
+<div id="titulo-area" class="titulo-area" aria-hidden="true"><p></p><span></span></div>
+
+<!-- diálogo -->
+<div id="dialogo" class="dialogo oculto" role="dialog" aria-modal="false">
+  <p class="dialogo-titulo" id="dialogoTitulo"></p>
+  <p class="dialogo-texto" id="dialogoTexto"></p>
+  <div class="dialogo-botoes" id="dialogoBotoes"></div>
+</div>
+
+<!-- painéis (pausa, opções, ateliê, barraca, decorar, carta, minigames) -->
+<div id="painel" class="painel-fundo oculto">
+  <div class="painel" role="dialog" aria-modal="true" aria-labelledby="painelTitulo">
+    <div class="faixa-azulejo fina" aria-hidden="true"></div>
+    <button class="fechar" id="painelFechar" aria-label="Fechar">×</button>
+    <h2 id="painelTitulo">Pausa</h2>
+    <div id="painelCorpo"></div>
+  </div>
+</div>
+
+<!-- modo foto -->
+<div id="foto" class="foto oculto">
+  <div class="foto-moldura" aria-hidden="true"></div>
+  <div class="foto-barra">
+    <span>Arraste para enquadrar · roda para zoom</span>
+    <button class="botao leve" id="fotoPose">Trocar pose <kbd>P</kbd></button>
+    <button class="botao principal" id="fotoClique">Fotografar <kbd>Espaço</kbd></button>
+    <button class="botao leve" id="fotoSair">Sair <kbd>F</kbd></button>
+  </div>
+  <div class="flash" id="flash"></div>
+</div>
+
+<div id="carta" class="carta oculto" role="dialog" aria-modal="true">
+  <div class="papel">
+    <p class="carta-data" id="cartaData"></p>
+    <div id="cartaTexto"></div>
+    <button class="botao principal" id="cartaFechar">Guardar a carta</button>
+  </div>
+</div>
+
+<script type="module" src="js/main.js?v=1"></script>
+</body>
+</html>

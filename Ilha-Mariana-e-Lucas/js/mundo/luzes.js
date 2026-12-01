@@ -79,7 +79,7 @@ export class Luzes {
     // lâmpadas
     const geoL = new THREE.SphereGeometry(0.055, 8, 6);
     geoL.scale(1, 1.3, 1);
-    this.matLamp = lampadaInstancias(3.4);
+    this.matLamp = lampadaInstancias(1.7);
     const lamp = new THREE.InstancedMesh(geoL, this.matLamp, this.lampadas.length);
     this.lampadas.forEach((l, i) => {
       _m.makeTranslation(l.p.x, l.p.y - 0.06, l.p.z);
@@ -98,7 +98,7 @@ export class Luzes {
 
     // bandeirinhas (triângulos com rabinho), balançando no vento
     const forma = new THREE.Shape();
-    forma.moveTo(-0.16, 0); forma.lineTo(0.16, 0); forma.lineTo(0.16, -0.3); forma.lineTo(0, -0.22); forma.lineTo(-0.16, -0.3); forma.lineTo(-0.16, 0);
+    forma.moveTo(-0.12, 0); forma.lineTo(0.12, 0); forma.lineTo(0.12, -0.24); forma.lineTo(0, -0.17); forma.lineTo(-0.12, -0.24); forma.lineTo(-0.12, 0);
     const geoB = new THREE.ShapeGeometry(forma);
     const matB = material({ roughness: 0.9, side: THREE.DoubleSide, borda: 0.8 });
     matB.onBeforeCompile = ((orig) => (s) => {
@@ -144,7 +144,7 @@ export class Luzes {
   }
 
   atualizar(dt, t, noite, jogadorPos) {
-    this.matPoca.opacity = noite * 0.38;
+    this.matPoca.opacity = noite * 0.3;
     // pisca-pisca suave: algumas lâmpadas respiram
     if (this.malhaLamp && noite > 0.05) {
       const l = this.lampadas;
@@ -163,6 +163,6 @@ export class Luzes {
         if (p) l.position.copy(p[0]);
       });
     }
-    for (const l of this.reais) l.intensity = noite * 9;
+    for (const l of this.reais) l.intensity = noite * 6;
   }
 }

@@ -6,7 +6,7 @@ export const COR = {
   ocre: 0xe0a43a,
   ocreClaro: 0xf0c56a,
   terracota: 0xc4583c,
-  telha: 0xb2553a,
+  telha: 0xe3906a,
   anil: 0x2f5a8f,
   anilClaro: 0x5d88b8,
   turquesa: 0x2c9c94,

@@ -2,15 +2,39 @@
   "version": "0.0.1",
   "configurations": [
     {
+      "name": "ilha-natal",
+      "runtimeExecutable": "py",
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "5510",
+        "--directory",
+        "Ilha-Mariana-e-Lucas"
+      ],
+      "port": 5510
+    },
+    {
       "name": "site-mariana",
       "runtimeExecutable": "py",
-      "runtimeArgs": ["-m", "http.server", "5500", "--directory", "site-mariana"],
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "5500",
+        "--directory",
+        "site-mariana"
+      ],
       "port": 5500
     },
     {
       "name": "site-mariana-alt",
       "runtimeExecutable": "py",
-      "runtimeArgs": ["-m", "http.server", "5502", "--directory", "C:\\Users\\zzapt\\OneDrive\\Área de Trabalho\\sites-claude\\site-mariana"],
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "5502",
+        "--directory",
+        "C:\\Users\\zzapt\\OneDrive\\Área de Trabalho\\sites-claude\\site-mariana"
+      ],
       "port": 5502,
       "autoPort": false
     }

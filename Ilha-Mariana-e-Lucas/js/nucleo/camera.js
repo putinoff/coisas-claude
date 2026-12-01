@@ -6,7 +6,7 @@ import { amortecer, amortecerAng, clamp, angDif } from './util.js';
 export class Camera {
   constructor(cam) {
     this.cam = cam;
-    this.yaw = Math.PI; // olhando para o norte (-z)
+    this.yaw = 0; // câmera ao sul, olhando para o norte (-z)
     this.pitch = 0.32;
     this.dist = 7.5;
     this.distAlvo = 7.5;
@@ -81,6 +81,20 @@ export class Camera {
       this.alvo.y + Math.sin(this.pitch) * this.dist,
       this.alvo.z + Math.cos(this.yaw) * cp * this.dist
     );
+    // não atravessa casas e troncos: encurta a distância até antes do obstáculo
+    if (this.colisao) {
+      const n = 14;
+      for (let i = 2; i <= n; i++) {
+        const t = i / n;
+        const x = this.alvo.x + (pos.x - this.alvo.x) * t, z = this.alvo.z + (pos.z - this.alvo.z) * t;
+        if (this.colisao.bloqueia(x, z)) {
+          const tt = Math.max(0.25, (i - 1.5) / n);
+          pos.lerpVectors(this.alvo, pos, tt);
+          this.dist = Math.min(this.dist, this.distAlvo * tt + 0.5);
+          break;
+        }
+      }
+    }
     // não entra no chão
     const chao = altura(pos.x, pos.z) + 0.5;
     if (pos.y < chao) pos.y = chao;

@@ -45,7 +45,7 @@ function raioCosta(ang) {
 
 function pesoPraia(x, z) {
   const ang = Math.atan2(z, x);
-  return suavizar(0.45, 0.8, Math.sin(ang)) * suavizar(70, 40, Math.abs(x));
+  return suavizar(0.45, 0.8, Math.sin(ang)) * suavizar(70, 40, Math.abs(x)) * suavizar(21, 31, z);
 }
 
 // altura "real" do terreno (lenta). Use alturaRapida para consultas frequentes.

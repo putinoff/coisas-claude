@@ -28,6 +28,8 @@ export function materiais() {
     listrasAzul: material({ map: TX.listras('#f3ead8', '#2f5a8f'), vertexColors: true, roughness: 0.9, side: THREE.DoubleSide, borda: 0.6 }),
   };
   MATS.vidro.vertexColors = true;
+  MATS.vidro.userData.dia = 0.3;
+  MATS.vidro.userData.noite = 1.25;
   return MATS;
 }
 

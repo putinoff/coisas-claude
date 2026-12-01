@@ -355,9 +355,9 @@ export function folhagem() {
     const r = criarAleatorio(51);
     ctx.fillStyle = '#ffffff';
     ctx.fillRect(0, 0, 256, 256);
-    for (let i = 0; i < 400; i++) {
-      const x = r() * 256, y = r() * 256, s = 4 + r() * 9;
-      const v = 160 + r() * 95;
+    for (let i = 0; i < 900; i++) {
+      const x = r() * 256, y = r() * 256, s = 2.5 + r() * 5;
+      const v = 195 + r() * 60;
       ctx.fillStyle = `rgb(${v},${v},${v})`;
       ctx.beginPath(); ctx.ellipse(x, y, s, s * 0.6, r() * 3, 0, 6.3); ctx.fill();
     }

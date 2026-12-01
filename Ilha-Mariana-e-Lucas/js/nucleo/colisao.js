@@ -7,6 +7,16 @@ export class Colisao {
   constructor() {
     this.grade = new Map();
     this.limiteAgua = -0.45; // dá para molhar os pés no raso
+    this.plataformas = [];   // píer, passarela: retângulos onde se anda acima do chão
+  }
+
+  plataforma(x0, x1, z0, z1, y) { this.plataformas.push({ x0, x1, z0, z1, y }); }
+
+  // altura do chão andável (terreno ou plataforma)
+  alturaEm(x, z) {
+    let h = altura(x, z);
+    for (const p of this.plataformas) if (x >= p.x0 && x <= p.x1 && z >= p.z0 && z <= p.z1) h = Math.max(h, p.y);
+    return h;
   }
 
   chave(i, j) { return i * 10007 + j; }
@@ -73,13 +83,29 @@ export class Colisao {
     return [px, pz];
   }
 
+  // ponto dentro de algum obstáculo grande (para a câmera)
+  bloqueia(px, pz) {
+    const lista = this.grade.get(this.chave(Math.floor(px / CEL), Math.floor(pz / CEL)));
+    if (!lista) return false;
+    for (const c of lista) {
+      if (!c.ativo) continue;
+      if (c.tipo === 'c') { if (c.r >= 0.4 && Math.hypot(px - c.x, pz - c.z) < c.r) return true; }
+      else if (c.hw > 0.5 && c.hd > 0.5) {
+        const dx = px - c.x, dz = pz - c.z;
+        const lx = dx * c.cos - dz * c.sin, lz = dx * c.sin + dz * c.cos;
+        if (Math.abs(lx) < c.hw && Math.abs(lz) < c.hd) return true;
+      }
+    }
+    return false;
+  }
+
   // move de (x,z) para (nx,nz) respeitando a água funda
   mover(x, z, nx, nz, raio) {
     [nx, nz] = this.resolver(nx, nz, raio);
-    if (altura(nx, nz) < this.limiteAgua) {
+    if (this.alturaEm(nx, nz) < this.limiteAgua) {
       // desliza ao longo da costa
-      if (altura(nx, z) >= this.limiteAgua) nz = z;
-      else if (altura(x, nz) >= this.limiteAgua) nx = x;
+      if (this.alturaEm(nx, z) >= this.limiteAgua) nz = z;
+      else if (this.alturaEm(x, nz) >= this.limiteAgua) nx = x;
       else { nx = x; nz = z; }
     }
     return [nx, nz];

@@ -5,7 +5,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { material } from './materiais.js';
 import { folhaPalmeira, folhagem } from './texturas.js';
 import { criarAleatorio } from '../nucleo/util.js';
-import { altura } from './mapa.js';
+import { altura, pesoAreia } from './mapa.js';
 
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _p = new THREE.Vector3(), _s = new THREE.Vector3();
 
@@ -203,8 +203,9 @@ function geoBromelia(r, corFlor) {
 function geoArbusto(r, corFlor) {
   const partes = [];
   for (let i = 0; i < 5; i++) {
-    const g = new THREE.IcosahedronGeometry(0.55 + r() * 0.3, 1);
-    g.translate((r() - 0.5) * 0.9, 0.45 + r() * 0.3, (r() - 0.5) * 0.9);
+    const g = new THREE.IcosahedronGeometry(0.38 + r() * 0.22, 1);
+    g.scale(1, 0.85, 1);
+    g.translate((r() - 0.5) * 0.8, 0.32 + r() * 0.25, (r() - 0.5) * 0.8);
     cores(g, (c) => c.setRGB(0.18 + r() * 0.06, 0.38 + r() * 0.1, 0.18));
     partes.push(g);
   }
@@ -240,28 +241,46 @@ function geoCostela(r) {
 }
 
 function geoTufo(r) {
+  // touceira de capim: folhas finas, arqueadas, base escura e ponta clara
   const partes = [];
-  for (let i = 0; i < 3; i++) {
-    const g = new THREE.PlaneGeometry(0.5, 0.45, 1, 2);
-    g.translate(0, 0.22, 0);
+  const n = 9;
+  for (let i = 0; i < n; i++) {
+    const alt = 0.28 + r() * 0.32;
+    const g = new THREE.PlaneGeometry(0.05, alt, 1, 3);
+    g.translate(0, alt / 2, 0);
     const p = g.attributes.position;
-    for (let k = 0; k < p.count; k++) if (p.getY(k) > 0.3) p.setX(k, p.getX(k) * 0.2);
-    g.rotateY((i / 3) * Math.PI);
-    cores(g, (c, x, y) => c.setRGB(0.3 + y * 0.35, 0.48 + y * 0.25, 0.18 + y * 0.05));
+    const curva = 0.08 + r() * 0.14;
+    for (let k = 0; k < p.count; k++) {
+      const t = p.getY(k) / alt;
+      p.setX(k, p.getX(k) * (1 - t * 0.9));
+      p.setZ(k, t * t * curva);
+    }
+    g.rotateY((i / n) * Math.PI * 2 + r() * 0.6);
+    g.translate((r() - 0.5) * 0.18, 0, (r() - 0.5) * 0.18);
+    const seco = r() < 0.25;
+    cores(g, (c, x, y) => {
+      const t = Math.min(1, y / 0.5);
+      if (seco) c.setRGB(0.42 + t * 0.35, 0.4 + t * 0.28, 0.2 + t * 0.1);
+      else c.setRGB(0.2 + t * 0.32, 0.36 + t * 0.32, 0.14 + t * 0.08);
+    });
     partes.push(g);
   }
   return fundir(partes);
 }
 
 function geoRocha(r) {
-  const g = new THREE.IcosahedronGeometry(1, 1);
+  // deformação contínua (mesma posição → mesmo deslocamento), sem rachar as faces
+  const g = new THREE.IcosahedronGeometry(1, 2);
   const p = g.attributes.position;
+  const o = r() * 100;
   for (let i = 0; i < p.count; i++) {
-    const k = 0.75 + r() * 0.45;
-    p.setXYZ(i, p.getX(i) * k, p.getY(i) * k * 0.7, p.getZ(i) * k);
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+    const k = 0.82 + 0.28 * (Math.sin(x * 2.1 + o) * Math.sin(y * 2.7 + o * 0.7) * Math.sin(z * 1.9 + o * 1.3) * 0.5 + 0.5)
+      + 0.08 * Math.sin(x * 5.3 + z * 4.1 + o);
+    p.setXYZ(i, x * k, Math.max(-0.35, y) * k * 0.72, z * k);
   }
   g.computeVertexNormals();
-  cores(g, (c, x, y) => c.setRGB(0.5 + y * 0.08, 0.47 + y * 0.07, 0.42 + y * 0.05));
+  cores(g, (c, x, y) => c.setRGB(0.52 + y * 0.1, 0.49 + y * 0.09, 0.44 + y * 0.06));
   return limpar(g);
 }
 
@@ -295,6 +314,7 @@ export class Vegetacao {
       palma: material({ map: tf, vertexColors: true, alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.75, borda: 0.7, vento: 0.22, alturaVento: 8 }),
       copa: material({ vertexColors: true, roughness: 0.85, borda: 0.9, vento: 0.08, alturaVento: 5, map: folhagem() }),
       planta: material({ vertexColors: true, roughness: 0.8, side: THREE.DoubleSide, borda: 0.7, vento: 0.08, alturaVento: 2 }),
+      moita: material({ vertexColors: true, roughness: 0.85, borda: 0.9, vento: 0.04, alturaVento: 1.5, map: folhagem() }),
       capim: material({ vertexColors: true, roughness: 0.9, side: THREE.DoubleSide, borda: 0.4, vento: 0.12, alturaVento: 0.5 }),
       rocha: material({ vertexColors: true, roughness: 0.95, flatShading: true, borda: 0.5 }),
     };
@@ -315,11 +335,11 @@ export class Vegetacao {
       bananeira: new Lote(cena, geoBananeira(r), this.mats.planta, 40),
       bromeliaV: new Lote(cena, geoBromelia(r, '#d2443a'), this.mats.planta, 120),
       bromeliaL: new Lote(cena, geoBromelia(r, '#f0a030'), this.mats.planta, 120),
-      arbusto: new Lote(cena, geoArbusto(r, null), this.mats.planta, 150),
-      hibisco: new Lote(cena, geoArbusto(r, '#d8333f'), this.mats.planta, 120),
-      buganvilia: new Lote(cena, geoArbusto(r, '#c2307a'), this.mats.planta, 120),
+      arbusto: new Lote(cena, geoArbusto(r, null), this.mats.moita, 150),
+      hibisco: new Lote(cena, geoArbusto(r, '#d8333f'), this.mats.moita, 120),
+      buganvilia: new Lote(cena, geoArbusto(r, '#c2307a'), this.mats.moita, 120),
       costela: new Lote(cena, geoCostela(r), this.mats.planta, 80),
-      tufo: new Lote(cena, geoTufo(r), this.mats.capim, 6000),
+      tufo: new Lote(cena, geoTufo(r), this.mats.capim, 7000),
       rocha: new Lote(cena, geoRocha(r), this.mats.rocha, 260),
     };
     this.baixas.tufo.malha.castShadow = false;
@@ -344,6 +364,7 @@ export class Vegetacao {
   }
 
   planta(tipo, x, z, s = 1, y = null) {
+    if (y === null && (tipo === 'tufo' || tipo === 'arbusto' || tipo === 'hibisco') && pesoAreia(x, z) > 0.45) return;
     const yy = y ?? altura(x, z);
     this.baixas[tipo].por(x, yy, z, this.r() * Math.PI * 2, s);
   }

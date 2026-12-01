@@ -44,9 +44,10 @@ export const PADRAO = {
     cabeloCor: '#161010',
     barba: 'nenhuma',
     oculos: false,
-    roupa: 'camisa', // camisa de linho escura com folhinhas douradas + bermuda
-    roupaCor: '#1f2433',
-    roupaCor2: '#cdb68c',
+    fisico: 'atletico', // ombros largos, peitoral e abdômen definidos, braços fortes (das fotos)
+    roupa: 'regata', // regata vinho + bermuda de moletom cinza (como nas fotos)
+    roupaCor: '#5a1f2e',
+    roupaCor2: '#55555c',
     calcado: '#f3efe6',
     acessorio: 'corrente', // corrente prateada com crucifixo + brinco
     bone: false,
@@ -77,7 +78,7 @@ export const PADRAO = {
   },
 };
 
-const CHAVE = 'ilha-natal-aparencia-v2';
+const CHAVE = 'ilha-natal-aparencia-v3';
 
 export function carregarAparencia() {
   const base = structuredClone(PADRAO);
@@ -89,5 +90,5 @@ export function carregarAparencia() {
 }
 
 export function salvarAparencia(ap) {
-  localStorage.setItem(CHAVE, JSON.stringify(ap));
+  try { localStorage.setItem(CHAVE, JSON.stringify(ap)); } catch { /* ignora */ }
 }

@@ -3,18 +3,19 @@
 import * as THREE from 'three';
 import { UNI, atualizarLampadas } from './materiais.js';
 import { criarAleatorio, clamp } from '../nucleo/util.js';
+import { fundirFilhos } from '../nucleo/fundir.js';
 
 const C = (h) => new THREE.Color(h);
 // paleta por hora: zênite, horizonte, luz, intensidade, céu/chão do hemisfério, intensidade hemi, noite(0..1), contorno
 const CHAVES = [
   { h: 0.0,  zen: '#0a1230', hor: '#27375f', luz: '#9fb4e6', li: 0.55, hc: '#41558a', hg: '#1c1a28', hi: 0.55, noite: 1.0, borda: '#7f9cff' },
   { h: 4.8,  zen: '#131c3e', hor: '#4a4a74', luz: '#9fb4e6', li: 0.45, hc: '#44507a', hg: '#201c2a', hi: 0.5,  noite: 0.95, borda: '#8f9cff' },
-  { h: 6.0,  zen: '#47639e', hor: '#f0a07e', luz: '#ffae7a', li: 1.1,  hc: '#9aa6c8', hg: '#5a4840', hi: 0.7,  noite: 0.35, borda: '#ffb090' },
-  { h: 7.5,  zen: '#4f8ccc', hor: '#cde0ea', luz: '#ffe9cf', li: 2.4,  hc: '#bcd8f0', hg: '#7a6a50', hi: 0.9,  noite: 0.0, borda: '#fff0d0' },
-  { h: 12.0, zen: '#3d82d0', hor: '#d4e7f0', luz: '#fff5e6', li: 2.9,  hc: '#c6def2', hg: '#806c4e', hi: 1.0,  noite: 0.0, borda: '#fff4e0' },
-  { h: 15.5, zen: '#4a84c6', hor: '#ecdcbc', luz: '#ffe3b0', li: 2.7,  hc: '#c8d6e6', hg: '#8a6f4c', hi: 0.95, noite: 0.0, borda: '#ffe6b8' },
-  { h: 17.2, zen: '#5671a8', hor: '#ffbf7a', luz: '#ffb062', li: 2.5,  hc: '#c9b8c4', hg: '#8a5f40', hi: 0.85, noite: 0.0, borda: '#ffb070' },
-  { h: 18.2, zen: '#3c4a86', hor: '#ff8656', luz: '#ff7442', li: 1.7,  hc: '#a68aa8', hg: '#6a4034', hi: 0.7,  noite: 0.2, borda: '#ff8a5a' },
+  { h: 6.0,  zen: '#47639e', hor: '#f0b090', luz: '#ffc090', li: 1.2,  hc: '#aab4d0', hg: '#6a5848', hi: 0.85, noite: 0.35, borda: '#ffb090' },
+  { h: 7.5,  zen: '#4f8ccc', hor: '#d6e6ee', luz: '#ffefd8', li: 2.6,  hc: '#cfe2f4', hg: '#9a8460', hi: 1.25, noite: 0.0, borda: '#fff0d0' },
+  { h: 12.0, zen: '#3d82d0', hor: '#d8eaf2', luz: '#fff5e6', li: 2.9,  hc: '#d2e6f6', hg: '#9a8460', hi: 1.3,  noite: 0.0, borda: '#fff4e0' },
+  { h: 15.5, zen: '#4a84c6', hor: '#ecdcbc', luz: '#ffe6b8', li: 2.7,  hc: '#d0dcea', hg: '#9a7c54', hi: 1.2,  noite: 0.0, borda: '#ffe6b8' },
+  { h: 17.2, zen: '#5a76ac', hor: '#ffc88c', luz: '#ffc07a', li: 2.4,  hc: '#cfc4d0', hg: '#8a6a4c', hi: 1.0,  noite: 0.0, borda: '#ffb878' },
+  { h: 18.2, zen: '#3e4e8a', hor: '#f79a72', luz: '#ff9a68', li: 1.5,  hc: '#a898b8', hg: '#5e4a48', hi: 0.85, noite: 0.2, borda: '#ff9a70' },
   { h: 19.0, zen: '#1f2b5c', hor: '#a26a86', luz: '#c58aa6', li: 0.6,  hc: '#6e6c9c', hg: '#3a2a34', hi: 0.6,  noite: 0.7, borda: '#d99ac0' },
   { h: 20.3, zen: '#0c1636', hor: '#2c3c69', luz: '#9fb4e6', li: 0.55, hc: '#41558a', hg: '#1c1a28', hi: 0.55, noite: 1.0, borda: '#7f9cff' },
   { h: 24.0, zen: '#0a1230', hor: '#27375f', luz: '#9fb4e6', li: 0.55, hc: '#41558a', hg: '#1c1a28', hi: 0.55, noite: 1.0, borda: '#7f9cff' },
@@ -38,7 +39,7 @@ function amostrar(hora) {
 export function direcaoSol(hora) {
   const a = ((hora - 6) / 12) * Math.PI;
   const x = Math.cos(a);
-  const z = -Math.sin(a) * 0.45 + (1 - Math.cos(a)) * 0.27;
+  const z = Math.sin(a) * 0.3 + (1 - Math.cos(a)) * 0.27;
   const y = Math.sin(a) * 0.95;
   return new THREE.Vector3(x, y, z).normalize();
 }
@@ -150,6 +151,8 @@ export class Ambiente {
       g.position.set(Math.cos(ang) * raio, 70 + r() * 60, Math.sin(ang) * raio);
       g.userData.vel = 1.2 + r() * 1.5;
       g.lookAt(0, g.position.y, 0);
+      fundirFilhos(g);
+      g.traverse((o) => { o.castShadow = false; });
       this.nuvens.add(g);
     }
     this.cena.add(this.nuvens);

@@ -30,11 +30,13 @@ export class Motor {
   constructor(canvas) {
     this.canvas = canvas;
     const movel = matchMedia('(pointer: coarse)').matches;
-    this.qualidade = localStorage.getItem('ilha-qualidade') || (movel ? 'media' : 'alta');
+    let salvo = null;
+    try { salvo = localStorage.getItem('ilha-qualidade'); } catch { /* sem armazenamento */ }
+    this.qualidade = salvo || (movel ? 'media' : 'alta');
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.0;
+    this.renderer.toneMappingExposure = 1.08;
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
@@ -43,7 +45,7 @@ export class Motor {
 
     this.composer = new EffectComposer(this.renderer);
     this.composer.addPass(new RenderPass(this.cena, this.camera));
-    this.bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.35, 0.55, 0.92);
+    this.bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.3, 0.4, 0.95);
     this.composer.addPass(this.bloom);
     this.composer.addPass(new OutputPass());
     this.acabamento = new ShaderPass(Acabamento);
@@ -56,7 +58,7 @@ export class Motor {
 
   aplicarQualidade(q = this.qualidade) {
     this.qualidade = q;
-    localStorage.setItem('ilha-qualidade', q);
+    try { localStorage.setItem('ilha-qualidade', q); } catch { /* ignora */ }
     const pr = { alta: Math.min(devicePixelRatio, 2), media: Math.min(devicePixelRatio, 1.5), baixa: 1 }[q];
     this.renderer.setPixelRatio(pr);
     this.bloom.enabled = q !== 'baixa';
@@ -75,8 +77,8 @@ export class Motor {
   }
 
   renderizar(t, noite) {
-    this.bloom.strength = 0.22 + noite * 0.55;
-    this.bloom.threshold = 0.95 - noite * 0.15;
+    this.bloom.strength = 0.1 + noite * 0.2;
+    this.bloom.threshold = 0.98 - noite * 0.05;
     this.acabamento.uniforms.uTempo.value = t % 10;
     this.composer.render();
   }

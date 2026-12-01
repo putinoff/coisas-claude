@@ -50,8 +50,8 @@ export class Entrada {
       for (const t of e.changedTouches) toques.set(t.identifier, { x: t.clientX, y: t.clientY, x0: t.clientX, y0: t.clientY, t0: performance.now() });
     }, { passive: true });
     canvas.addEventListener('touchmove', (e) => {
-      if (toques.size === 2) {
-        const [a, b] = [...e.touches];
+      if (toques.size === 2 && e.targetTouches.length === 2) {
+        const [a, b] = [...e.targetTouches];
         const d = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
         if (this.pinca) this.mouse.roda += (this.pinca - d) * 0.02;
         this.pinca = d;
@@ -65,14 +65,16 @@ export class Entrada {
         p.x = t.clientX; p.y = t.clientY;
       }
     }, { passive: true });
-    canvas.addEventListener('touchend', (e) => {
+    const fimToque = (e) => {
       this.pinca = null;
       for (const t of e.changedTouches) {
         const p = toques.get(t.identifier);
         if (p && performance.now() - p.t0 < 250 && Math.hypot(t.clientX - p.x0, t.clientY - p.y0) < 10) this.mouse.clique = [t.clientX, t.clientY];
         toques.delete(t.identifier);
       }
-    }, { passive: true });
+    };
+    canvas.addEventListener('touchend', fimToque, { passive: true });
+    canvas.addEventListener('touchcancel', (e) => { this.pinca = null; for (const t of e.changedTouches) toques.delete(t.identifier); }, { passive: true });
   }
 
   // joystick virtual

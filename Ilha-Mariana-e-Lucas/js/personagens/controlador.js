@@ -61,7 +61,7 @@ export class Personagem {
     [nx, nz] = colisao.mover(this.pos.x, this.pos.z, nx, nz, this.raio);
     const realVx = (nx - this.pos.x) / Math.max(dt, 1e-4), realVz = (nz - this.pos.z) / Math.max(dt, 1e-4);
     this.pos.x = nx; this.pos.z = nz;
-    const chao = this.alturaChao ? this.alturaChao(nx, nz) : altura(nx, nz);
+    const chao = colisao.alturaEm(nx, nz);
     // pulo/gravidade
     this.vy -= 22 * dt;
     this.pos.y += this.vy * dt;
@@ -94,7 +94,7 @@ export class Personagem {
 }
 
 // controla o personagem do jogador
-export function atualizarJogador(p, dt, entrada, camera, colisao, bloqueado) {
+export function atualizarJogador(p, dt, entrada, camera, colisao, bloqueado, semPulo = false) {
   if (p.ocupado) { p.anim.velocidade = 0; p.aplicarTransform(dt); return 0; }
   const m = bloqueado ? { x: 0, y: 0, correr: false } : entrada.movimento();
   const yaw = camera.yaw;
@@ -105,7 +105,7 @@ export function atualizarJogador(p, dt, entrada, camera, colisao, bloqueado) {
   const alvo = new THREE.Vector2((fx * m.y + dx * m.x) * vmax, (fz * m.y + dz * m.x) * vmax);
   if ((m.x || m.y) && p.acaoTempo > 0 && p.acao !== 'dancar') p.pararAcao();
   if (p.acaoTempo > 0) alvo.set(0, 0);
-  if (!bloqueado && entrada.apertou('Space') && p.pular()) p.aoPular && p.aoPular();
+  if (!bloqueado && !semPulo && entrada.apertou('Space') && p.pular()) p.aoPular && p.aoPular();
   const v = p.integrar(dt, colisao, alvo, m.correr);
   if (v < 0.2 && p.acaoTempo <= 0 && p.anim.estado !== 'parado') p.anim.definir('parado');
   p.aplicarTransform(dt);
@@ -126,9 +126,22 @@ export function atualizarPar(par, lider, dt, colisao) {
       if (a.rumo !== undefined) par.rumo = amortecerAng(par.rumo, a.rumo, 10, dt);
       par.anim.velocidade = 0;
       if (a.aoChegar && !a.chegou) { a.chegou = true; a.aoChegar(); }
+    } else if (d < 1.6) {
+      // reta final (bancos, abraço): ignora colisões e desliza até o lugar
+      const v = Math.min(d * 4, 2.6);
+      par.pos.x += (dx / d) * v * dt;
+      par.pos.z += (dz / d) * v * dt;
+      par.pos.y = colisao.alturaEm(par.pos.x, par.pos.z);
+      par.rumo = amortecerAng(par.rumo, Math.atan2(dx, dz), 10, dt);
+      par.anim.velocidade = v;
     } else {
       const v = Math.min(d * 3, d > 4 ? 6.5 : 3);
+      const antes = par.pos.clone();
       par.integrar(dt, colisao, new THREE.Vector2((dx / d) * v, (dz / d) * v), d > 4);
+      // preso atrás de algo: contorna pela lateral
+      if (antes.distanceTo(par.pos) < v * dt * 0.2) { par.pos.x += (-dz / d) * dt * 2.5; par.pos.z += (dx / d) * dt * 2.5; }
+      a.tempo = (a.tempo || 0) + dt;
+      if (a.tempo > 6) { par.pos.set(a.x - (dx / d) * 1.2, 0, a.z - (dz / d) * 1.2); par.pos.y = colisao.alturaEm(par.pos.x, par.pos.z); }
     }
     par.aplicarTransform(dt);
     return;

@@ -6,6 +6,8 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { material } from '../mundo/materiais.js';
 import { chita, linho } from '../mundo/texturas.js';
 import { criarAleatorio } from '../nucleo/util.js';
+import { fundirFilhos } from '../nucleo/fundir.js';
+import { geoTorsoAtletico, geoVestir, recortarRegata, geoMembro, criarCorrente, cruz, coracao } from './anatomia.js';
 
 const G = {
   esfera: new THREE.SphereGeometry(1, 28, 20),
@@ -158,7 +160,8 @@ function cacho(inicio, dir, comp, raioHel, voltas, espessura, fase, abre = 1.4) 
     pts.push(p);
   }
   const curva = new THREE.CatmullRomCurve3(pts);
-  return new THREE.TubeGeometry(curva, N * 2, espessura, 5, false);
+  // segmentos suficientes para a espiral parecer redonda, sem desperdício
+  return new THREE.TubeGeometry(curva, Math.max(8, Math.round(voltas * 6)), espessura, espessura < 0.007 ? 4 : 5, false);
 }
 
 export class Boneco {
@@ -173,6 +176,7 @@ export class Boneco {
     this.raiz.remove(this.corpo);
     this.corpo.traverse((o) => {
       if (o.isMesh && o.geometry && !Object.values(G).includes(o.geometry)) o.geometry.dispose();
+      if (o.isMesh && o.material && o.material.map && o.material.map.userData.clone) o.material.map.dispose();
     });
   }
 
@@ -194,17 +198,23 @@ export class Boneco {
     if (fem) {
       const t = chita(cfg.roupaCor, 2).clone();
       t.needsUpdate = true;
+      t.userData.clone = true;
       t.repeat.set(2, 1.2);
       mRoupa = material({ map: t, roughness: 0.85, borda: 0.9 });
       mRoupa2 = mRoupa;
+    } else if (cfg.roupa === 'regata') {
+      mRoupa = material({ color: cfg.roupaCor, roughness: 0.88, borda: 1.1 });
+      mRoupa2 = material({ color: cfg.roupaCor2, roughness: 0.95, borda: 0.8 });
     } else {
       const t = linho(cfg.roupaCor, 'rgba(230,190,110,0.55)').clone();
       t.needsUpdate = true;
+      t.userData.clone = true;
       t.repeat.set(3, 2);
       mRoupa = material({ map: t, roughness: 0.9, borda: 1.1 });
       mRoupa2 = material({ color: cfg.roupaCor2, roughness: 0.9, borda: 0.8 });
     }
     this.mats = { mPele, mCabelo, mRoupa };
+    const atl = cfg.fisico === 'atletico';
 
     const corpo = (this.corpo = new THREE.Group());
     corpo.scale.setScalar(cfg.altura / 1.6);
@@ -215,17 +225,40 @@ export class Boneco {
     J.quadril = new THREE.Group();
     J.quadril.position.y = 0.74;
     corpo.add(J.quadril);
-    const pelve = torno([[0.001, -0.1], [0.09, -0.1], [0.13, -0.06], [0.136 * (fem ? 1.05 : 1), 0.0], [0.13, 0.05], [0.001, 0.05]], fem ? mPele : mRoupa2);
-    pelve.scale.set(larg * 1.08, 1, 0.82);
+    const pelve = atl
+      ? torno([[0.001, -0.1], [0.09, -0.1], [0.126, -0.06], [0.128, -0.02], [0.118, 0.015], [0.001, 0.015]], mRoupa2)
+      : torno([[0.001, -0.1], [0.09, -0.1], [0.13, -0.06], [0.136 * (fem ? 1.05 : 1), 0.0], [0.13, 0.05], [0.001, 0.05]], fem ? mPele : mRoupa2);
+    pelve.scale.set(larg * (atl ? 1.02 : 1.08), 1, atl ? 0.8 : 0.82);
     J.quadril.add(pelve);
+    if (atl) {
+      // cordão do moletom aparecendo abaixo da regata
+      const mCordao = material({ color: 0xd9d4cc, roughness: 0.9 });
+      for (const l of [1, -1]) {
+        const c = malha(new THREE.CylinderGeometry(0.0032, 0.0032, 0.07, 5), mCordao);
+        c.position.set(0.012 * l, -0.085, 0.113);
+        c.rotation.z = 0.12 * l;
+        c.rotation.x = -0.12;
+        J.quadril.add(c);
+        const ponta = malha(G.esferaBaixa, mCordao, 0.005, 0.008, 0.005);
+        ponta.position.set(0.016 * l, -0.122, 0.117);
+        J.quadril.add(ponta);
+      }
+    }
 
     for (const lado of [1, -1]) {
       const s = lado > 0 ? 'E' : 'D';
       const coxa = new THREE.Group();
       coxa.position.set(0.085 * lado * larg, -0.03, 0);
       J.quadril.add(coxa);
-      coxa.add(membro(0.34, 0.072 * larg, fem ? mPele : mRoupa2, 0.058 * larg));
-      if (!fem) {
+      if (atl) {
+        // bermuda de moletom solta até o joelho
+        const bm = new THREE.Mesh(geoMembro([[0.001, 0.04], [0.07, 0.03], [0.076, -0.05], [0.075, -0.2], [0.077, -0.3], [0.079, -0.335], [0.001, -0.34]]), mRoupa2);
+        bm.castShadow = true;
+        coxa.add(bm);
+      } else {
+        coxa.add(membro(0.34, 0.072 * larg, fem ? mPele : mRoupa2, 0.058 * larg));
+      }
+      if (!fem && !atl) {
         const barra = malha(new THREE.CylinderGeometry(0.073 * larg, 0.08 * larg, 0.1, 14), mRoupa2);
         barra.position.y = -0.28;
         coxa.add(barra);
@@ -233,7 +266,13 @@ export class Boneco {
       const joelho = new THREE.Group();
       joelho.position.y = -0.36;
       coxa.add(joelho);
-      joelho.add(membro(0.31, 0.052 * larg, mPele, 0.037));
+      if (atl) {
+        const canela = new THREE.Mesh(geoMembro([[0.001, 0.03], [0.05, 0.02], [0.053, -0.04], [0.048, -0.12], [0.039, -0.21], [0.033, -0.29], [0.034, -0.32], [0.001, -0.33]], { tras: [[0.012, -0.08, 0.05]], fora: [[0.003, -0.08, 0.05]] }), mPele);
+        canela.castShadow = true;
+        joelho.add(canela);
+      } else {
+        joelho.add(membro(0.31, 0.052 * larg, mPele, 0.037));
+      }
       const pe = new THREE.Group();
       pe.position.y = -0.33;
       joelho.add(pe);
@@ -281,11 +320,13 @@ export class Boneco {
       const perfilPele = [[0.001, 0], [0.118, 0.0], [0.11, 0.08], [0.122, 0.18], [0.14, 0.27], [0.138, 0.34], [0.118, 0.41], [0.07, 0.45], [0.001, 0.46]];
       const pele = torno(perfilPele, mPele, 28);
       pele.scale.set(1.16 * larg, 1, 0.8);
+      pele.userData.corpoBase = true;
       J.tronco.add(pele);
       const corpete = torno([[0.124, -0.01], [0.117, 0.08], [0.129, 0.18], [0.147, 0.27], [0.146, 0.335], [0.138, 0.345]], mRoupa, 28);
       corpete.material = mRoupa.clone();
       corpete.material.side = THREE.DoubleSide;
       corpete.scale.set(1.16 * larg, 1, 0.82);
+      corpete.userData.corpoBase = true;
       J.tronco.add(corpete);
       const barra = malha(new THREE.TorusGeometry(0.142, 0.008, 6, 32), mRoupa);
       barra.rotation.x = Math.PI / 2;
@@ -297,10 +338,26 @@ export class Boneco {
       laco.scale.set(1.17 * larg, 0.83, 1);
       laco.position.y = 0.05;
       J.tronco.add(laco);
+    } else if (atl) {
+      // tronco esculpido + regata vestindo o corpo
+      const geoPele = geoTorsoAtletico(larg);
+      const pele = new THREE.Mesh(geoPele, mPele);
+      pele.castShadow = true;
+      pele.userData.corpoBase = true;
+      J.tronco.add(pele);
+      // a regata é a própria pele "inflada" 5 mm; decote e cavas são recortados por pixel (bordas lisas)
+      const roupa = new THREE.Mesh(geoVestir(geoPele, 0.0055, (x, y) => y < 0.47), mRoupa);
+      roupa.material = mRoupa.clone();
+      roupa.material.side = THREE.DoubleSide;
+      if (cfg.roupa === 'regata') recortarRegata(roupa.material);
+      roupa.castShadow = true;
+      roupa.userData.corpoBase = true;
+      J.tronco.add(roupa);
     } else {
       const perfilTronco = [[0.001, -0.07], [0.145, -0.07], [0.142, 0.0], [0.14, 0.1], [0.152, 0.22], [0.162, 0.33], [0.15, 0.4], [0.09, 0.45], [0.001, 0.46]];
       const peito = torno(perfilTronco, mRoupa, 28);
       peito.scale.set(1.16 * larg, 1, 0.8);
+      peito.userData.corpoBase = true;
       J.tronco.add(peito);
       for (const l of [1, -1]) {
         const gola = malha(new THREE.BoxGeometry(0.075, 0.012, 0.05), mRoupa);
@@ -319,53 +376,25 @@ export class Boneco {
       }
     }
 
-    // colares
-    if (cfg.acessorio === 'corrente') {
-      const corr = malha(new THREE.TorusGeometry(0.078, 0.0065, 6, 36), mPrata);
-      corr.rotation.x = Math.PI / 2 - 0.45;
-      corr.position.set(0, 0.425, 0.03);
-      corr.scale.set(1.15, 1, 1);
-      J.tronco.add(corr);
-      const corr2 = malha(new THREE.TorusGeometry(0.095, 0.003, 5, 36), mPrata);
-      corr2.rotation.x = Math.PI / 2 - 0.62;
-      corr2.position.set(0, 0.405, 0.04);
-      J.tronco.add(corr2);
-      const cruz = new THREE.Group();
-      cruz.add(malha(new THREE.BoxGeometry(0.008, 0.04, 0.005), mPrata));
-      const tr = malha(new THREE.BoxGeometry(0.024, 0.007, 0.005), mPrata);
-      tr.position.y = 0.008;
-      cruz.add(tr);
-      cruz.position.set(0, 0.33, 0.128);
-      J.tronco.add(cruz);
-    } else if (cfg.acessorio === 'coracao') {
-      const corr = malha(new THREE.TorusGeometry(0.085, 0.0022, 4, 40), mPrata);
-      corr.rotation.x = Math.PI / 2 - 0.7;
-      corr.position.set(0, 0.405, 0.045);
-      J.tronco.add(corr);
-      const mVermelho = material({ color: 0xc0182a, roughness: 0.15, metalness: 0.1, emissive: 0x300008, borda: 0.6 });
-      const cor = new THREE.Group();
-      for (const l of [1, -1]) {
-        const b = malha(G.esferaBaixa, mVermelho, 0.0085);
-        b.position.set(0.006 * l, 0.004, 0);
-        cor.add(b);
-      }
-      const ponta = malha(new THREE.ConeGeometry(0.0125, 0.016, 10), mVermelho);
-      ponta.rotation.z = Math.PI;
-      ponta.position.y = -0.006;
-      cor.add(ponta);
-      cor.position.set(0, 0.345, 0.122);
-      cor.scale.setScalar(1.15);
-      J.tronco.add(cor);
-    }
-
     // ---- braços ----
     for (const lado of [1, -1]) {
       const s = lado > 0 ? 'E' : 'D';
       const ombro = new THREE.Group();
-      ombro.position.set(0.185 * lado * larg, 0.39, 0);
+      ombro.position.set((atl ? 0.2 : 0.185) * lado * larg, atl ? 0.385 : 0.39, 0);
       J.tronco.add(ombro);
-      ombro.add(membro(0.26, 0.048 * larg, mPele, 0.04));
-      if (!fem) {
+      if (atl) {
+        // deltoide + bíceps/tríceps
+        const delt = malha(G.esfera, mPele, 0.062 * larg, 0.088, 0.06);
+        delt.position.set(-0.004 * lado, -0.03, 0);
+        delt.rotation.z = 0.15 * lado;
+        ombro.add(delt);
+        const braco = new THREE.Mesh(geoMembro([[0.001, 0.02], [0.057, 0.01], [0.062, -0.04], [0.06, -0.11], [0.053, -0.18], [0.044, -0.24], [0.041, -0.265], [0.001, -0.28]], { frente: [[0.014, -0.12, 0.055]], tras: [[0.01, -0.08, 0.06]] }), mPele);
+        braco.castShadow = true;
+        ombro.add(braco);
+      } else {
+        ombro.add(membro(0.26, 0.048 * larg, mPele, 0.04));
+      }
+      if (!fem && !atl) {
         const manga = malha(new THREE.CylinderGeometry(0.068 * larg, 0.064 * larg, 0.15, 14), mRoupa);
         manga.position.y = -0.06;
         ombro.add(manga);
@@ -374,7 +403,13 @@ export class Boneco {
       const cotovelo = new THREE.Group();
       cotovelo.position.y = -0.26;
       ombro.add(cotovelo);
-      cotovelo.add(membro(0.22, 0.04, mPele, 0.033));
+      if (atl) {
+        const ante = new THREE.Mesh(geoMembro([[0.001, 0.025], [0.042, 0.015], [0.05, -0.035], [0.046, -0.08], [0.036, -0.15], [0.03, -0.205], [0.029, -0.225], [0.001, -0.235]], { frente: [[0.006, -0.04, 0.04]], fora: [[0.005, -0.04, 0.04]] }), mPele);
+        ante.castShadow = true;
+        cotovelo.add(ante);
+      } else {
+        cotovelo.add(membro(0.22, 0.04, mPele, 0.033));
+      }
       const mao = new THREE.Group();
       mao.position.y = -0.25;
       cotovelo.add(mao);
@@ -401,7 +436,9 @@ export class Boneco {
     J.pescoco = new THREE.Group();
     J.pescoco.position.y = 0.44;
     J.tronco.add(J.pescoco);
-    J.pescoco.add(membro(0.08, fem ? 0.047 : 0.054, mPele, fem ? 0.046 : 0.052).rotateX(Math.PI));
+    const pesc = membro(0.08, fem ? 0.047 : atl ? 0.058 : 0.054, mPele, fem ? 0.046 : atl ? 0.056 : 0.052).rotateX(Math.PI);
+    pesc.traverse((o) => { if (o.isMesh) o.userData.corpoBase = true; });
+    J.pescoco.add(pesc);
     J.cabeca = new THREE.Group();
     J.cabeca.position.y = 0.07;
     J.pescoco.add(J.cabeca);
@@ -418,7 +455,31 @@ export class Boneco {
     this.gorro = this.montarGorro();
     this.gorro.visible = !!cfg.gorro;
     if (this.cabeloTopo) this.cabeloTopo.visible = !cfg.gorro && !cfg.bone;
+    this.montarColares(cfg, mPrata);
     corpo.traverse((o) => { if (o.isMesh && !o.userData.semSombra) o.castShadow = true; });
+    // peças do rosto miúdas não precisam projetar sombra
+    for (const o of this.rosto.olhos) o.traverse((m) => { if (m.isMesh) m.castShadow = false; });
+    for (const m of [this.rosto.aberta, this.rosto.fenda, this.rosto.labioInf, ...this.rosto.sobrancelhas, this.cabeloTopo].filter(Boolean)) m.userData.manter = true;
+    fundirFilhos(corpo);
+  }
+
+  // correntes assentadas na superfície do corpo (raios contra pele/roupa/pescoço)
+  montarColares(cfg, mPrata) {
+    const J = this.j;
+    const alvos = [];
+    J.tronco.traverse((o) => { if (o.isMesh && o.userData.corpoBase) alvos.push(o); });
+    if (!alvos.length) return;
+    const mBrilho = material({ color: 0xdfe3ea, roughness: 0.26, metalness: 0.55, emissive: 0x2a2c31, borda: 0.9 });
+    if (cfg.acessorio === 'corrente') {
+      // corrente grossa (cubana) rente ao pescoço + corrente fina com crucifixo
+      criarCorrente(J.tronco, alvos, mBrilho, { yFrente: 0.415, yTras: 0.462, curva: 1.4, raioElo: 0.0062, fio: 0.0024, cubana: true, passo: 0.0072 });
+      criarCorrente(J.tronco, alvos, mBrilho, { yFrente: 0.33, yTras: 0.455, curva: 2.2, raioElo: 0.0034, fio: 0.0011,
+        pingente: { altura: 0.044, espessura: 0.0045, criar: () => cruz(mBrilho) } });
+    } else if (cfg.acessorio === 'coracao') {
+      const mVermelho = material({ color: 0xc0182a, roughness: 0.12, metalness: 0.15, emissive: 0x2a0006, borda: 0.6 });
+      criarCorrente(J.tronco, alvos, mBrilho, { yFrente: 0.385, yTras: 0.455, curva: 1.8, raioElo: 0.0026, fio: 0.0009,
+        pingente: { altura: 0.024, espessura: 0.008, criar: () => coracao(mVermelho) } });
+    }
   }
 
   montarRosto(cfg, fem, mPele, mPeleEsc, mPrata, mCabeloLiso) {
@@ -578,13 +639,13 @@ export class Boneco {
       const mFade = material({ color: 0xffffff, vertexColors: true, roughness: 0.85, borda: 1 });
       const corPele = new THREE.Color(cfg.pele), corCab = new THREE.Color(cfg.cabeloCor);
       // faixa de cima (contorna as laterais acima das orelhas) + nuca (só atrás das orelhas)
-      for (const [p0, pL, t0, tL] of [[0.9, 1.2, 0.08, 0.36], [1.12, 0.76, 0.43, 0.25]]) {
+      for (const [p0, pL, t0, tL] of [[0.9, 1.2, 0.08, 0.36], [1.0, 1.0, 0.43, 0.25]]) {
         const fadeGeo = new THREE.SphereGeometry(0.1756, 36, 12, Math.PI * p0, Math.PI * pL, Math.PI * t0, Math.PI * tL);
         fadeGeo.scale(1.0, 1.08, 1.04);
         fadeGeo.translate(0, C + 0.004, -0.006);
         pintar(fadeGeo, null, (y) => {
-          const t = THREE.MathUtils.smoothstep(y, C - 0.1, C + 0.07);
-          return corPele.clone().lerp(corCab, 0.35 + t * 0.65);
+          const t = THREE.MathUtils.smoothstep(y, C - 0.13, C + 0.06);
+          return corPele.clone().lerp(corCab, t * 0.97);
         });
         J.cabeca.add(new THREE.Mesh(fadeGeo, mFade));
       }

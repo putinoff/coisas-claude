@@ -1,0 +1,79 @@
+# Ilha de Natal — Lucas & Mariana
+
+Uma pequena ilha 3D explorável: um Natal tropical, brasileiro, pé na areia.
+Feita em Three.js puro, sem nenhum arquivo baixado da internet — personagens, casas,
+árvores, texturas, música e efeitos sonoros são todos gerados por código.
+
+## Como abrir
+
+O jogo precisa ser servido por um servidor local (os navegadores bloqueiam módulos JavaScript abertos direto do disco).
+
+```bash
+# na pasta do repositório
+py -m http.server 5510 --directory Ilha-Mariana-e-Lucas     # Windows
+python3 -m http.server 5510 --directory Ilha-Mariana-e-Lucas  # macOS/Linux
+```
+
+Depois abra <http://localhost:5510>. Também funciona no GitHub Pages ou em qualquer hospedagem estática.
+
+## Controles
+
+| Teclado / mouse | Ação |
+|---|---|
+| WASD ou setas | andar (Shift corre) |
+| Espaço | pular |
+| Arrastar o mouse · roda | girar a câmera · zoom |
+| E ou Enter | interagir (aparece uma dica quando dá) |
+| Tab | trocar entre Lucas e Mariana |
+| 1 · 2 · 3 · 4 | acenar · dançar · comemorar · abraçar |
+| F | modo foto (P troca a pose, Espaço fotografa) |
+| Esc | pausa / sair |
+
+No celular: joystick à esquerda, botões de ação à direita e arrastar a tela para girar a câmera.
+
+## A ilha
+
+- **Praça da Árvore das Fitas**: chão de pedra portuguesa em ondas e a árvore-símbolo da ilha, uma espiral de ripas pintadas com centenas de fitinhas do Bonfim e uma estrela de palha no topo. A praça também tem:
+  - coreto com lambrequim, onde dá para dançar;
+  - capela barroca com torre de azulejo, um relógio que marca a hora do jogo e um sino que adianta o tempo;
+  - presépio de barro;
+  - o banco de Lucas & Mariana.
+- **Rua das Lapinhas**: casario colonial colorido, bandeirinhas cruzando a rua, Café Cajueiro, Padaria Estrela e o Ateliê da Dona Rosa, onde dá para trocar o visual. Também dá para bater nas portas.
+- **Mercadinho do Caju**: barracas em roda de um cajueiro iluminado. Tem frutas, panetone e rabanada, doces, arte de barro, renda de bilro, cordel e flores.
+- **Praia do Noel de Bermuda**: quiosque de sapê, guarda-sóis, píer iluminado, jangada, árvore de areia e a roda de altinha.
+- **Bosque dos Vaga-lumes**: mata com ipês, flamboyants, bananeiras e bromélias, mais a lagoa com vitórias-régias e capivaras. Tem também borboletas-azuis e, à noite, vaga-lumes.
+- **Mirante das Estrelas**: o topo do morro, com luneta e um banco para ver o céu e fazer um pedido.
+- **Área secreta**: não vou contar onde fica 😉 (a pista está escrita numa pedra).
+
+## Minigames
+
+1. **Corrida dos Presentes**: arcos de luz pela praça e pela vila, presentes no caminho e poças que atrasam. É contra o tempo e contra o seu par.
+2. **Decoração da Árvore**: pendure enfeites em 40 ganchos da espiral. Novos tipos de enfeite são liberados com as estrelas de palha. A decoração fica salva.
+3. **Caça aos Presentes**: o Noel perdeu 8 presentes pela ilha. As pistas ficam no menu de pausa, e o presente brilha quando vocês chegam perto. Ao terminar, vocês ganham gorros de Noel e fogos.
+4. **Desafio da Praia: Altinha**: não deixe a bola cair. Corra até o aro na areia e toque no tempo certo (de pé, joelho ou cabeça).
+
+Além disso:
+- 12 estrelas de palha estão escondidas pela ilha.
+- Há fogos à meia-noite.
+- Dá para tirar fotos com moldura de cartão-postal.
+- Todo o progresso fica salvo no navegador.
+
+## Personalizar
+
+- **Aparência dos personagens:** `js/personagens/config.js` (pele, cabelo, rosto, roupa, acessórios). Também dá para mudar dentro do jogo, no Ateliê da Dona Rosa.
+- **Carta escondida na área secreta:** `js/carta.js`. Escreva ali a mensagem de vocês.
+
+## Estrutura
+
+```
+index.html            interface (menu, HUD, painéis)
+css/estilo.css        identidade visual: papel creme, tinta anil, faixa de azulejo
+js/main.js            inicialização e laço principal
+js/jogo.js            regras do jogo, interações, painéis, modo foto
+js/nucleo/            motor gráfico, câmera, entrada, colisão, áudio procedural, progresso
+js/mundo/             mapa e terreno, mar, céu e ciclo do dia, construções, vegetação, fauna
+js/personagens/       modelagem, anatomia, animação procedural e controle
+js/jogos/             corrida, decoração e altinha
+vendor/               Three.js r187 (licença MIT)
+fontes/               Fraunces e Bricolage Grotesque (licença SIL OFL)
+```

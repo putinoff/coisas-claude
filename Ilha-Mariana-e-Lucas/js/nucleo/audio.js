@@ -80,7 +80,13 @@ export class Audio {
     if (this.ctx) { if (this.ctx.state !== 'running') this.ctx.resume(); return; }
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return;
-    const c = (this.ctx = new AC());
+    // celular: buffers de saída maiores evitam estalos/cortes quando a CPU está ocupada com o 3D
+    this.movel = matchMedia('(pointer: coarse)').matches;
+    let c;
+    try { c = new AC({ latencyHint: this.movel ? 'playback' : 'interactive' }); } catch { c = new AC(); }
+    this.ctx = c;
+    // antecedência do agendamento: no celular a thread da página engasga mais (renderização, GC)
+    this.antecedencia = this.movel ? 0.4 : 0.2;
     this.geral = c.createGain();
     const comp = c.createDynamicsCompressor();
     comp.threshold.value = -16; comp.ratio.value = 3; comp.attack.value = 0.01; comp.release.value = 0.25;
@@ -95,7 +101,7 @@ export class Audio {
     this.musEntrada.connect(this.filtroMus).connect(this.bus.musica);
     // reverb
     this.reverb = c.createConvolver();
-    this.reverb.buffer = this.criarIR(2.8);
+    this.reverb.buffer = this.criarIR(this.movel ? 1.6 : 2.8); // convolução longa pesa no celular
     this.envioRev = c.createGain();
     this.envioRev.gain.value = 0.3;
     this.envioRev.connect(this.reverb).connect(this.bus.musica);
@@ -108,6 +114,23 @@ export class Audio {
     this.passo = 0; this.compasso = 0; this.proxima = c.currentTime + 0.1;
     this.timer = setInterval(() => this.agendar(), 25);
     const t = this.tema; this.tema = null; this.musica(t);
+    this.precalcularCordas();
+  }
+
+  // as cordas do violão (Karplus-Strong) são calculadas uma vez por nota; calcular na hora de tocar
+  // causava picos de CPU que atrasavam o agendamento. Aqui elas são feitas antes, uma por vez.
+  precalcularCordas() {
+    const notas = new Set();
+    for (const T of Object.values(TEMAS)) {
+      for (const compasso of T.h) for (const a of compasso) for (const v of a.v) { notas.add(v); notas.add(v + 12); }
+    }
+    const fila = [...notas].filter((m) => !this.cordas.has(m));
+    const passo = () => {
+      if (!fila.length) return;
+      this.cordaBuffer(fila.shift());
+      setTimeout(passo, 30);
+    };
+    setTimeout(passo, 200);
   }
 
   criarIR(seg) {
@@ -182,7 +205,17 @@ export class Audio {
     const c = this.ctx;
     if (!c) return;
     const T = this.temaAtual;
-    while (this.proxima < c.currentTime + 0.12) {
+    // a página ficou parada (aba em segundo plano, quadro muito pesado): em vez de tocar de uma vez
+    // todas as notas atrasadas (o "embolado" que soa como travamento), pula para o presente no tempo certo
+    if (this.proxima < c.currentTime - 0.03) {
+      const dur = 60 / (T ? T.bpm : 100) / 4;
+      while (this.proxima < c.currentTime + 0.02) {
+        this.proxima += dur;
+        this.passo++;
+        if (this.passo >= 16) { this.passo = 0; this.compasso++; }
+      }
+    }
+    while (this.proxima < c.currentTime + (this.antecedencia || 0.2)) {
       if (T && !this.trilhaMuda) this.tocarPasso(T, this.compasso, this.passo, this.proxima);
       const dur = 60 / (T ? T.bpm : 100) / 4;
       // swing leve nas semicolcheias pares

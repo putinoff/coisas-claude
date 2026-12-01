@@ -241,7 +241,7 @@ function* sintetizar(musica) {
       compasso(S, estilo, t0, passo, bar, nivel, grau);
       barras.push({ t: +t0.toFixed(4), e: ENERGIA[nivel], n: nivel });
       for (let b = 0; b < 4; b++) batidas.push(+(t0 + b * beat).toFixed(4));
-      yield;
+      yield (bar + 1) / totalBarras; // progresso (0..1)
     }
   }
   // acorde final
@@ -254,42 +254,74 @@ function* sintetizar(musica) {
 }
 
 // versão síncrona (usada dentro do worker)
-export function sintetizarEnsaio(musica) {
+export function sintetizarEnsaio(musica, aoProgresso = null) {
   const g = sintetizar(musica);
   let r = g.next();
-  while (!r.done) r = g.next();
+  while (!r.done) { if (aoProgresso && typeof r.value === 'number') aoProgresso(r.value); r = g.next(); }
   return r.value;
 }
 
-let worker = null, seq = 0;
+let worker = null, seq = 0, workerVivo = false;
 const pendentes = new Map();
 function obterWorker() {
   if (worker !== null) return worker;
   try {
     worker = new Worker(new URL('./ensaio-worker.js', import.meta.url), { type: 'module' });
-    worker.onmessage = (e) => { const p = pendentes.get(e.data.id); if (p) { pendentes.delete(e.data.id); e.data.erro ? p.reserva() : p.ok(e.data.res); } };
-    worker.onerror = () => { for (const p of pendentes.values()) p.reserva(); pendentes.clear(); worker = false; };
+    worker.onmessage = (e) => {
+      workerVivo = true;
+      const p = pendentes.get(e.data.id);
+      if (!p) return;
+      if (e.data.progresso !== undefined) { p.progresso && p.progresso(e.data.progresso); return; }
+      pendentes.delete(e.data.id);
+      if (e.data.erro) p.reserva(); else p.ok(e.data.res);
+    };
+    // navegadores sem worker de módulo (Safari/iOS antigos, alguns navegadores de celular) caem aqui
+    worker.onerror = () => desistirDoWorker();
   } catch { worker = false; }
   return worker;
 }
 
-// reserva: na própria página, em blocos de ~12 ms para não travar o jogo
-async function emBlocos(musica) {
+function desistirDoWorker() {
+  if (worker) { try { worker.terminate(); } catch { /* já encerrado */ } }
+  worker = false;
+  for (const p of [...pendentes.values()]) p.reserva();
+}
+
+// true quando a geração roda fora da thread do jogo (então dá para preparar com antecedência)
+export function ensaioEmSegundoPlano() { return !!obterWorker(); }
+
+// reserva: na própria página, em fatias curtas para não travar o jogo
+async function emBlocos(musica, aoProgresso) {
   const g = sintetizar(musica);
   let r = g.next(), desde = performance.now();
   while (!r.done) {
-    if (performance.now() - desde > 12) { await new Promise((ok) => setTimeout(ok, 0)); desde = performance.now(); }
+    if (performance.now() - desde > 14) {
+      if (aoProgresso && typeof r.value === 'number') aoProgresso(r.value);
+      await new Promise((ok) => setTimeout(ok, 0));
+      desde = performance.now();
+    }
     r = g.next();
   }
   return r.value;
 }
 
 // gera o áudio e o mapa exato do ensaio de uma música
-export async function gerarEnsaio(musica, ctxAudio = null) {
+export async function gerarEnsaio(musica, ctxAudio = null, aoProgresso = null) {
   const w = obterWorker();
   const res = w
-    ? await new Promise((ok) => { const id = ++seq; pendentes.set(id, { ok, reserva: () => emBlocos(musica).then(ok) }); w.postMessage({ id, musica }); })
-    : await emBlocos(musica);
+    ? await new Promise((ok) => {
+      const id = ++seq;
+      // se o worker nunca respondeu e fica mudo (falha silenciosa em alguns navegadores), gera na própria página
+      const reserva = () => { clearTimeout(vigia); if (!pendentes.delete(id)) return; emBlocos(musica, aoProgresso).then(ok); };
+      const vigia = workerVivo ? 0 : setTimeout(() => { if (!workerVivo) desistirDoWorker(); }, 5000);
+      pendentes.set(id, {
+        ok: (v) => { clearTimeout(vigia); ok(v); },
+        reserva,
+        progresso: (f) => { clearTimeout(vigia); aoProgresso && aoProgresso(f); },
+      });
+      w.postMessage({ id, musica });
+    })
+    : await emBlocos(musica, aoProgresso);
   const n = res.dados.length;
   const buffer = ctxAudio ? ctxAudio.createBuffer(1, n, res.taxa) : new AudioBuffer({ length: n, sampleRate: res.taxa, numberOfChannels: 1 });
   buffer.copyToChannel(res.dados, 0);

@@ -7,7 +7,7 @@ import { PLAYLIST, EXTENSOES, formatarTempo, identificarArquivo } from './playli
 import { COREOGRAFIAS, avaliarDanca, passoAtual } from './coreografias.js';
 import { Ritmo, adaptarNivel } from './mapa.js';
 import { Reprodutor } from './reprodutor.js';
-import { gerarEnsaio, duracaoEnsaio } from './ensaio.js';
+import { gerarEnsaio, duracaoEnsaio, ensaioEmSegundoPlano } from './ensaio.js';
 import { analisarAudio } from './analisador.js';
 import { VERSAO_ANALISE } from './analise.js';
 import { armazem } from './armazem.js';
@@ -124,6 +124,10 @@ export class Pista {
     e.tocar.innerHTML = tocando ? ICONES.pausar : ICONES.tocar;
     e.tocar.setAttribute('aria-label', tocando ? 'Pausar' : r.estado === 'pausado' ? 'Retomar' : 'Tocar');
     e.tocar.title = e.tocar.getAttribute('aria-label');
+    // carregando: o botão pulsa para mostrar que o toque foi recebido
+    const aguardando = !tocando && !!this.carregando[m.id] && this.pedidoAtivo;
+    e.tocar.classList.toggle('aguardando', aguardando);
+    e.tocar.setAttribute('aria-busy', aguardando ? 'true' : 'false');
     e.parar.innerHTML = ICONES.parar;
     e.parar.disabled = r.estado === 'parado';
     e.dancar.setAttribute('aria-pressed', this.querDancar ? 'true' : 'false');
@@ -154,6 +158,7 @@ export class Pista {
     document.body.classList.add('com-musicas');
     this.ctx.audio.sfx('abrir');
     this.verificarPasta();
+    this.adiantarEnsaio();
     this.desenharLista();
     this.desenharTransporte();
   }
@@ -264,6 +269,31 @@ export class Pista {
     this.selecionar(this.sel, true);
   }
 
+  // gera (ou reaproveita) o ensaio de uma música; o progresso aparece na lista e no status
+  prepararEnsaio(m) {
+    if (!this.ensaios.has(m.id)) {
+      const ctxAudio = this.ctx.audio.ctx;
+      const prom = gerarEnsaio(m, ctxAudio, (f) => {
+        if (!this.carregando[m.id]) return;
+        this.carregando[m.id] = `gerando ensaio ${Math.round(f * 100)}%`;
+        if (this.aberto && (this._desenhoProg || 0) < performance.now() - 300) { this._desenhoProg = performance.now(); this.desenharLista(); }
+      }).catch((e) => { this.ensaios.delete(m.id); throw e; });
+      prom.then(() => { prom.pronto = true; }, () => { /* tratado em selecionar */ });
+      this.ensaios.set(m.id, prom);
+      // guarda só os dois ensaios mais recentes na memória
+      const chaves = [...this.ensaios.keys()].filter((k) => k !== m.id);
+      while (chaves.length > 1) this.ensaios.delete(chaves.shift());
+    }
+    return this.ensaios.get(m.id);
+  }
+
+  // adianta o ensaio da música selecionada (só quando a geração roda fora da thread do jogo)
+  adiantarEnsaio() {
+    const m = PLAYLIST[this.sel];
+    if (this.arquivos[m.id] || this.ensaios.has(m.id) || !this.ctx.audio.ctx || !ensaioEmSegundoPlano()) return;
+    this.prepararEnsaio(m).catch(() => { /* tenta de novo ao tocar */ });
+  }
+
   // opcoes.aguardar: só carrega (a dança a dois decide quando tocar); opcoes.forcarEnsaio: ignora o arquivo
   async selecionar(i, tocar, opcoes = {}) {
     const m = PLAYLIST[i];
@@ -277,9 +307,10 @@ export class Pista {
     this.rep.descarregar();
     this.atual = null;
     this.querDancar = true;
-    if (!tocar) { this.desenharLista(); this.desenharTransporte(); return; }
+    if (!tocar) { this.pedidoAtivo = false; this.desenharLista(); this.desenharTransporte(); return; }
     this.ctx.audio.iniciar();
-    this.ctx.audio.silenciarTrilha(true);
+    this.pedidoAtivo = true;
+    // a trilha da ilha continua até a música estar pronta (senão o toque parece não fazer nada)
     const coreo = COREOGRAFIAS[m.id];
     const a = opcoes.forcarEnsaio ? null : this.arquivos[m.id];
     this.desenharTransporte();
@@ -292,20 +323,18 @@ export class Pista {
         a.duracao = this.rep.duracao;
         this.atual = { m, fonte: a.origem, ritmo: a.mapa ? new Ritmo(adaptarNivel(a.mapa, coreo.bpm)) : null, coreo };
         delete this.carregando[m.id];
+        this.ctx.audio.silenciarTrilha(true);
         if (!opcoes.aguardar) await this.rep.tocar(0);
         if (!a.mapa) this.analisar(m, a, pedido);
       } else {
-        this.carregando[m.id] = 'gerando ensaio…';
-        this.desenharLista();
-        if (!this.ensaios.has(m.id)) this.ensaios.set(m.id, gerarEnsaio(m, this.ctx.audio.ctx).catch((e) => { this.ensaios.delete(m.id); throw e; }));
-        const ens = await this.ensaios.get(m.id);
-        // guarda só os dois ensaios mais recentes na memória
-        const chaves = [...this.ensaios.keys()].filter((k) => k !== m.id);
-        while (chaves.length > 1) this.ensaios.delete(chaves.shift());
-        if (pedido !== this.pedido) return;
+        const pronto = this.ensaios.get(m.id);
+        if (!pronto || !pronto.pronto) { this.carregando[m.id] = 'gerando ensaio…'; this.desenharLista(); this.desenharTransporte(); }
+        const ens = await this.prepararEnsaio(m);
         delete this.carregando[m.id];
+        if (pedido !== this.pedido) { this.desenharLista(); return; }
         this.rep.usarBuffer(ens.buffer);
         this.atual = { m, fonte: 'ensaio', ritmo: new Ritmo(adaptarNivel(ens.mapa, coreo.bpm)), coreo };
+        this.ctx.audio.silenciarTrilha(true);
         if (!opcoes.aguardar) await this.rep.tocar(0);
       }
     } catch (err) {
@@ -317,6 +346,7 @@ export class Pista {
       this.ctx.audio.silenciarTrilha(false);
     }
     if (pedido !== this.pedido) return;
+    this.pedidoAtivo = false;
     this.desenharLista();
     this.desenharTransporte();
   }
@@ -413,6 +443,7 @@ export class Pista {
     if (!daDupla && this.emDupla) this.dupla.sair();
     clearTimeout(this.dupla?.tInicio);
     this.pedido++;
+    this.pedidoAtivo = false;
     this.encerrarDanca();
     this.rep.parar();
     this.atual = null;
@@ -540,6 +571,8 @@ export class Pista {
     const j = this.jogo, { entrada, ui } = this.ctx;
     if (!j.iniciado) return;
     if (entrada.apertou('KeyM') && !ui.ocupada && !j.foto && !j.minijogo) this.alternar();
+    // alguns segundos depois de começar, prepara o ensaio da música selecionada em segundo plano
+    if (!this._adiantou && this.ctx.audio.ativo && (this._tAdiantar = (this._tAdiantar || 0) + dt) > 6) { this._adiantou = true; this.adiantarEnsaio(); }
     if (this.aberto && (j.foto || j.minijogo)) this.fechar();
     if (this.el.botao.disabled !== !!j.minijogo) this.el.botao.disabled = !!j.minijogo;
 

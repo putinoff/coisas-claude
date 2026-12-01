@@ -26,6 +26,7 @@ Depois abra <http://localhost:5510>. Também funciona no GitHub Pages ou em qual
 | E ou Enter | interagir (aparece uma dica quando dá) |
 | Tab | trocar entre Lucas e Mariana |
 | 1 · 2 · 3 · 4 | acenar · dançar · comemorar · abraçar |
+| M | aba de músicas e danças |
 | F | modo foto (P troca a pose, Espaço fotografa) |
 | Esc | pausa / sair |
 
@@ -58,6 +59,24 @@ Além disso:
 - Dá para tirar fotos com moldura de cartão-postal.
 - Todo o progresso fica salvo no navegador.
 
+## Pista de dança (aba de músicas)
+
+O botão de nota musical no alto da tela (ou a tecla **M**) abre a playlist. O personagem equipado
+dança uma coreografia própria para cada música, sincronizada com o áudio que está tocando:
+
+Church · Angel · Often · Heartburn · Les · Duro Igual Concreto · Woo · Mercy · Side to Side · Heathens
+
+- **As gravações originais não vêm com o jogo** (têm direitos autorais). Toque em *Escolher arquivos*
+  e selecione arquivos seus, obtidos legalmente: eles ficam guardados só neste navegador. No
+  computador também dá para usar a pasta `musicas/` (veja `musicas/LEIA-ME.txt`).
+- **Sem arquivo**, a dança acontece sobre um *ensaio*: um instrumental original gerado pelo próprio
+  jogo, no clima da música — não é a gravação. A lista mostra a duração da gravação original como
+  referência e a duração do que vai tocar.
+- Com arquivo, o jogo analisa o ritmo (batidas, compassos e trechos calmos/refrões). Se a dança
+  parecer fora do ritmo, use **Marcar batida**: toque 8 vezes no ritmo, começando no "1".
+- Andar, pular, interagir ou fazer um gesto interrompe a dança (o botão *Dançar* retoma). Na água,
+  sentado ou no modo foto a dança espera; perto de paredes e árvores os braços se recolhem.
+
 ## Personalizar
 
 - **Aparência dos personagens:** `js/personagens/config.js` (pele, cabelo, rosto, roupa, acessórios). Também dá para mudar dentro do jogo, no Ateliê da Dona Rosa.
@@ -74,6 +93,8 @@ js/nucleo/            motor gráfico, câmera, entrada, colisão, áudio procedu
 js/mundo/             mapa e terreno, mar, céu e ciclo do dia, construções, vegetação, fauna
 js/personagens/       modelagem, anatomia, animação procedural e controle
 js/jogos/             corrida, decoração e altinha
+js/musica/            aba de músicas: playlist, reprodução, análise rítmica, ensaios e as 10 coreografias
+musicas/              (opcional) arquivos de áudio seus — ignorados pelo git
 vendor/               Three.js r187 (licença MIT)
 fontes/               Fraunces e Bricolage Grotesque (licença SIL OFL)
 ```

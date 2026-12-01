@@ -1,0 +1,13 @@
+Pasta opcional para os arquivos das músicas da aba "Pista de dança".
+
+As gravações originais têm direitos autorais e NÃO acompanham o jogo. Use apenas arquivos
+seus, obtidos de forma legal (comprados, por exemplo). O jeito mais simples é tocar em
+"Escolher arquivos" dentro do jogo: o arquivo fica guardado só no seu navegador.
+
+Se preferir servir os arquivos por esta pasta (jogando no computador, com o servidor local):
+  1. copie os arquivos de áudio para esta pasta (mp3, m4a, ogg, wav, flac, aac, opus ou webm);
+  2. copie musicas.exemplo.json para musicas.json e escreva o nome de cada arquivo.
+     Músicas sem arquivo continuam tocando o ensaio instrumental gerado pelo jogo.
+
+O .gitignore do projeto ignora os arquivos de áudio e o musicas.json desta pasta, para que
+eles não sejam publicados por engano (por exemplo, no GitHub Pages).

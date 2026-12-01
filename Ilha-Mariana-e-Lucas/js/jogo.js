@@ -13,6 +13,7 @@ import { Corrida } from './jogos/corrida.js';
 import { Decorar } from './jogos/decorar.js';
 import { Altinha } from './jogos/altinha.js';
 import { amortecer } from './nucleo/util.js';
+import { Pista } from './musica/pista.js';
 
 const MOMENTOS = [[7.5, 'manhã'], [12, 'meio-dia'], [17.2, 'pôr do sol'], [20.5, 'noite'], [23.9, 'véspera da meia-noite']];
 
@@ -73,6 +74,7 @@ export class Jogo {
     }
     if (estado.d.gorroLiberado && estado.d.cacaConcluida) { /* gorro disponível no ateliê */ }
     this.ligarUI();
+    this.musicas = new Pista(this); // aba de músicas e danças
   }
 
   get jog() { return this.p[this.ativo]; }
@@ -126,6 +128,7 @@ export class Jogo {
     // pausa: com um painel aberto (exceto o lateral do Decorar) o mundo congela
     this.pausaMundo = ui.painelAberto && this.minijogo?.id !== 'decorar';
     ambiente.pausado = this.pausaMundo;
+    this.musicas.atualizar(dt);
     // hora acelerada pelo sino
     if (this.alvoHora !== null && !this.pausaMundo) {
       let d = this.alvoHora - ambiente.hora;
@@ -142,6 +145,7 @@ export class Jogo {
       if (this.foto) this.alternarFoto();
       else if (ui.painelAberto) ui.fecharPainel();
       else if (ui.dialogoAberto) ui.fecharDialogo();
+      else if (this.musicas.aberto) this.musicas.fechar();
       else if (this.minijogo) this.minijogo.desistir();
       else if (this.jog.ocupado) this.sairOcupado();
       else this.abrirPausa();
@@ -767,7 +771,7 @@ export class Jogo {
     const linhas = [
       ['WASD / setas', 'andar (Shift corre)'], ['Espaço', 'pular'], ['Mouse (arrastar)', 'girar a câmera · roda: zoom'],
       ['E / Enter', 'interagir quando aparecer a dica'], ['Tab', 'trocar entre Lucas e Mariana'],
-      ['1 · 2 · 3 · 4', 'acenar · dançar · comemorar · abraçar'], ['F', 'modo foto'], ['Esc', 'pausa / sair'],
+      ['1 · 2 · 3 · 4', 'acenar · dançar · comemorar · abraçar'], ['M', 'músicas e danças'], ['F', 'modo foto'], ['Esc', 'pausa / sair'],
       ['No celular', 'joystick à esquerda, botões à direita, arraste a tela para girar'],
     ];
     const corpo = h('div', { class: 'teclas' }, ...linhas.flatMap(([k, d]) => [h('kbd', {}, k), h('span', {}, d)]));

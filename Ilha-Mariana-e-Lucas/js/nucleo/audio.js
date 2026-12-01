@@ -142,10 +142,20 @@ export class Audio {
   }
 
   pausar(sim) {
+    this._pausado = sim;
     if (!this.ctx) return;
     const t = this.ctx.currentTime;
-    this.musEntrada.gain.setTargetAtTime(sim ? 0.4 : 1, t, 0.2);
+    this.musEntrada.gain.setTargetAtTime(this.trilhaMuda ? 0.0001 : sim ? 0.4 : 1, t, 0.2);
     this.filtroMus.frequency.setTargetAtTime(sim ? 900 : 20000, t, 0.2);
+  }
+
+  // a aba de músicas cala a trilha da ilha enquanto uma música está carregada
+  silenciarTrilha(sim) {
+    this.trilhaMuda = sim;
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+    this.musEntrada.gain.cancelScheduledValues(t);
+    this.musEntrada.gain.setTargetAtTime(sim ? 0.0001 : this._pausado ? 0.4 : 1, t, sim ? 0.08 : 0.6);
   }
 
   // ---------------- música ----------------
@@ -163,7 +173,7 @@ export class Audio {
       this.compasso = 0; this.passo = 0;
       this.proxima = c.currentTime + 0.05;
       if (this.temaAtual) this.envioRev.gain.setTargetAtTime(this.temaAtual.reverb, c.currentTime, 0.3);
-      this.musEntrada.gain.setTargetAtTime(1, c.currentTime, 0.8);
+      this.musEntrada.gain.setTargetAtTime(this.trilhaMuda ? 0.0001 : 1, c.currentTime, 0.8);
       this.pararPad();
     }, 1400);
   }
@@ -173,7 +183,7 @@ export class Audio {
     if (!c) return;
     const T = this.temaAtual;
     while (this.proxima < c.currentTime + 0.12) {
-      if (T) this.tocarPasso(T, this.compasso, this.passo, this.proxima);
+      if (T && !this.trilhaMuda) this.tocarPasso(T, this.compasso, this.passo, this.proxima);
       const dur = 60 / (T ? T.bpm : 100) / 4;
       // swing leve nas semicolcheias pares
       const sw = T && (T.estilo === 'bossa' || T.estilo === 'noite') ? (this.passo % 2 ? -0.08 : 0.08) : 0;

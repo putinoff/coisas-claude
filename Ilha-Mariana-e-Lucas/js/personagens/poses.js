@@ -2,9 +2,9 @@
 // Convenções (personagem olhando para +z): rotação x negativa leva braço/perna para a frente;
 // joelho positivo dobra para trás; cotovelo negativo dobra para a frente.
 
-const JUNTAS = ['quadril', 'tronco', 'pescoco', 'cabeca', 'ombroE', 'ombroD', 'cotoveloE', 'cotoveloD', 'coxaE', 'coxaD', 'joelhoE', 'joelhoD', 'peE', 'peD'];
+export const JUNTAS = ['quadril', 'tronco', 'pescoco', 'cabeca', 'ombroE', 'ombroD', 'cotoveloE', 'cotoveloD', 'coxaE', 'coxaD', 'joelhoE', 'joelhoD', 'peE', 'peD'];
 
-function poseVazia() {
+export function poseVazia() {
   const p = { y: 0, x: 0 };
   for (const j of JUNTAS) p[j] = [0, 0, 0];
   return p;
@@ -198,7 +198,44 @@ function olharCeu(p, t, a) {
   p.tronco[0] = -0.2;
 }
 
-const GERADORES = { parado, sentado, acenar, comemorar, dancar, abracar, interagir, tocarBola, poseFoto, olharCeu };
+// coreografia da aba de músicas: a pose vem de fora (função pura do tempo da música)
+function coreografia(p, t, a) {
+  if (a.coreografia) a.coreografia(p);
+  else parado(p, t, a);
+}
+
+const GERADORES = { parado, sentado, acenar, comemorar, dancar, abracar, interagir, tocarBola, poseFoto, olharCeu, coreografia };
+
+// ---- pés no chão (só para as coreografias) ----
+// cinemática direta das pernas: altura mais baixa da sola em relação à pose neutra.
+// Assim o quadril desce exatamente o quanto os joelhos dobram — sem afundar nem flutuar.
+function girar(v, r) {
+  // Euler XYZ do three.js: v' = Rx·Ry·Rz·v
+  let [x, y, z] = v;
+  let c = Math.cos(r[2]), s = Math.sin(r[2]);
+  [x, y] = [x * c - y * s, x * s + y * c];
+  c = Math.cos(r[1]); s = Math.sin(r[1]);
+  [x, z] = [x * c + z * s, -x * s + z * c];
+  c = Math.cos(r[0]); s = Math.sin(r[0]);
+  [y, z] = [y * c - z * s, y * s + z * c];
+  return [x, y, z];
+}
+const SOLA = [[0, -0.05, -0.03], [0, -0.05, 0.12]]; // calcanhar e ponta, no espaço do pé
+function soma(a, b) { return [a[0] + b[0], a[1] + b[1], a[2] + b[2]]; }
+function solaMaisBaixa(at, J) {
+  let min = Infinity;
+  for (const s of ['E', 'D']) {
+    const coxa = J['coxa' + s].position, joelho = J['joelho' + s].position, pe = J['pe' + s].position;
+    for (const ponto of SOLA) {
+      let v = girar(ponto, at['pe' + s]);
+      v = girar(soma([pe.x, pe.y, pe.z], v), at['joelho' + s]);
+      v = girar(soma([joelho.x, joelho.y, joelho.z], v), at['coxa' + s]);
+      v = girar(soma([coxa.x, coxa.y, coxa.z], v), at.quadril);
+      if (v[1] < min) min = v[1];
+    }
+  }
+  return min;
+}
 
 export class Animador {
   constructor(boneco) {
@@ -219,6 +256,8 @@ export class Animador {
     this.taxa = 12;
     this.passoAnterior = 0;
     this.aoPasso = null;
+    this.pesoChao = 0;
+    this.solaNeutra = null;
   }
 
   definir(estado, opcoes = {}) {
@@ -263,8 +302,11 @@ export class Animador {
       this.taxa = 14;
     } else {
       GERADORES[this.estado](p, this.t, a);
-      this.taxa = this.estado === 'tocarBola' ? 26 : this.estado === 'comemorar' ? 18 : 9;
+      this.taxa = this.estado === 'tocarBola' ? 26 : this.estado === 'comemorar' || this.estado === 'coreografia' ? 18 : 9;
     }
+    // aterramento: ligado na coreografia; ao sair, desliga devagar enquanto as pernas se esticam
+    if (this.estado === 'coreografia') this.pesoChao = 1;
+    else if (this.pesoChao > 0) this.pesoChao = Math.max(0, this.pesoChao - dt * 2.5);
     if (a.noAr) { p.coxaE[0] = -0.5; p.joelhoE[0] = 0.9; p.coxaD[0] = 0.2; p.joelhoD[0] = 0.5; p.ombroE[2] = 0.8; p.ombroD[2] = -0.8; }
 
     // suaviza até o alvo
@@ -279,7 +321,12 @@ export class Animador {
 
   aplicar() {
     const J = this.b.j, at = this.atual;
-    J.quadril.position.y = 0.74 + at.y;
+    let ajuste = 0;
+    if (this.pesoChao > 0) {
+      if (!this.solaNeutra || this.solaNeutra.j !== J) this.solaNeutra = { j: J, y: solaMaisBaixa(poseVazia(), J) };
+      ajuste = (this.solaNeutra.y - solaMaisBaixa(at, J)) * Math.min(1, this.pesoChao * 1.6);
+    }
+    J.quadril.position.y = 0.74 + at.y + ajuste;
     J.quadril.position.x = at.x;
     for (const j of JUNTAS) {
       const o = J[j];

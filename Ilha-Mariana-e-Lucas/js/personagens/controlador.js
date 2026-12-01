@@ -94,7 +94,8 @@ export class Personagem {
     this.raiz.position.copy(this.pos);
     // afunda um pouquinho na água rasa
     if (this.pos.y < 0.05) this.raiz.position.y = Math.max(this.pos.y, -0.35);
-    this.raiz.rotation.y = this.rumo;
+    // giro: rotação extra das coreografias (não mexe no rumo nem na colisão)
+    this.raiz.rotation.y = this.rumo + (this.giro || 0);
     if (this.acaoTempo > 0) {
       this.acaoTempo -= dt;
       if (this.acaoTempo <= 0) this.pararAcao();

@@ -7,7 +7,7 @@
 <meta name="description" content="Uma pequena ilha natalina 3D, tropical e brasileira, feita para Lucas e Mariana.">
 <meta name="theme-color" content="#1c2440">
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
-<link rel="stylesheet" href="css/estilo.css?v=2">
+<link rel="stylesheet" href="css/estilo.css?v=3">
 <script type="importmap">
 { "imports": { "three": "./vendor/three.module.js", "three/addons/": "./vendor/addons/" } }
 </script>
@@ -61,6 +61,7 @@
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10h18v11H3zM2 6h20v4H2zM12 6v15M12 6c-2-4-6-4-6-1s6 1 6 1 6 2 6-1-4-3-6 1"/></svg>
       <span id="qtdPresentes">0/8</span>
     </div>
+    <button class="icone" id="btnMusica" aria-label="Músicas e danças (M)" aria-expanded="false" aria-controls="musicas"><svg viewBox="0 0 24 24"><path d="M9 17.5V5.5l10-2v12"/><circle cx="6.5" cy="17.5" r="2.5"/><circle cx="16.5" cy="15.5" r="2.5"/></svg></button>
     <button class="icone" id="btnFoto" aria-label="Modo foto (F)"><svg viewBox="0 0 24 24"><path d="M4 7h3l2-2h6l2 2h3v12H4z"/><circle cx="12" cy="13" r="3.5"/></svg></button>
     <button class="icone" id="btnPausa" aria-label="Pausa (Esc)"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button>
   </div>
@@ -72,7 +73,7 @@
   <div id="dica" class="dica oculto"><kbd>E</kbd><span id="dicaTexto">Sentar</span></div>
   <div id="atalhos" class="atalhos">
     <span><kbd>WASD</kbd> andar</span><span><kbd>Shift</kbd> correr</span><span><kbd>Espaço</kbd> pular</span>
-    <span><kbd>Tab</kbd> trocar</span><span><kbd>1</kbd>–<kbd>4</kbd> gestos</span><span><kbd>F</kbd> foto</span>
+    <span><kbd>Tab</kbd> trocar</span><span><kbd>1</kbd>–<kbd>4</kbd> gestos</span><span><kbd>M</kbd> músicas</span><span><kbd>F</kbd> foto</span>
   </div>
   <div id="gestos" class="gestos">
     <button data-gesto="acenar"><kbd>1</kbd>Acenar</button>
@@ -80,6 +81,53 @@
     <button data-gesto="comemorar"><kbd>3</kbd>Comemorar</button>
     <button data-gesto="abracar"><kbd>4</kbd>Abraçar</button>
   </div>
+  <!-- aba de músicas e danças -->
+  <section id="musicas" class="musicas oculto" aria-label="Músicas e danças">
+    <div class="faixa-azulejo fina" aria-hidden="true"></div>
+    <header class="mus-cabeca">
+      <div>
+        <h2>Pista de dança</h2>
+        <p class="mus-quem" id="musQuem">Quem dança: <b>Lucas</b></p>
+      </div>
+      <button class="fechar" id="musFechar" aria-label="Fechar músicas">×</button>
+    </header>
+    <div class="mus-tocando">
+      <div class="mus-topo">
+        <div class="mus-capa" id="musCapa" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+        <div class="mus-info">
+          <p class="mus-titulo" id="musTitulo">Church</p>
+          <p class="mus-artista" id="musArtista">Chase Atlantic</p>
+        </div>
+      </div>
+      <div class="mus-barra">
+        <span id="musAgora">0:00</span>
+        <input type="range" id="musProgresso" min="0" max="1000" value="0" step="1" aria-label="Posição da música" disabled>
+        <span id="musTotal">0:00</span>
+      </div>
+      <div class="mus-controles">
+        <button class="mus-bt" id="musParar" aria-label="Interromper" title="Interromper"></button>
+        <button class="mus-bt principal" id="musTocar" aria-label="Tocar" title="Tocar"></button>
+        <button class="mus-bt dancar" id="musDancar" aria-pressed="true">Dançando</button>
+      </div>
+      <p class="mus-status" id="musStatus" aria-live="polite"></p>
+      <p class="mus-passo" id="musPasso"></p>
+      <div class="mus-ajuste oculto" id="musAjuste">
+        <span id="musAjusteTexto">A dança está fora do ritmo?</span>
+        <button class="chip" id="musMarcar">Marcar batida</button>
+        <button class="chip oculto" id="musDesfazer">Desfazer</button>
+      </div>
+    </div>
+    <ol class="mus-lista" id="musLista" aria-label="Playlist"></ol>
+    <footer class="mus-rodape">
+      <div class="mus-botoes-arq">
+        <button class="botao leve" id="musArquivos">Escolher arquivos</button>
+        <button class="botao leve" id="musEsquecer">Esquecer arquivos</button>
+      </div>
+      <input type="file" id="musEntrada" accept="audio/*,.mp3,.m4a,.ogg,.wav,.flac,.aac,.opus,.webm" multiple hidden>
+      <p class="mus-nota">As gravações originais têm direitos autorais e não vêm com o jogo. Use arquivos seus, obtidos legalmente — eles ficam só neste navegador. Sem arquivo, a dança acontece sobre um ensaio instrumental criado pelo próprio jogo.</p>
+    </footer>
+  </section>
+
   <div id="toques" class="toques">
     <div id="joy" class="joy"><i id="joyBotao"></i></div>
     <div class="toque-acoes">
@@ -130,6 +178,6 @@
   </div>
 </div>
 
-<script type="module" src="js/main.js?v=2"></script>
+<script type="module" src="js/main.js?v=3"></script>
 </body>
 </html>

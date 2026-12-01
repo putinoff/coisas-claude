@@ -1,1 +1,5 @@
 _dev/
+# aba de músicas: arquivos de áudio do usuário não vão para o repositório
+musicas/*
+!musicas/LEIA-ME.txt
+!musicas/musicas.exemplo.json
